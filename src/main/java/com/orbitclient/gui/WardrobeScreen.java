@@ -191,11 +191,18 @@ public class WardrobeScreen extends Screen {
 
 	/** The slot's cosmetics, narrowed by the search. */
 	private List<Cosmetic> shown() {
-		List<Cosmetic> all = Cosmetics.in(slot);
+		// What you own comes first, so new things (like an advent calendar door you just opened) are at the
+		// front of the ring instead of somewhere past the end of a long list. Otherwise catalogue order.
+		List<Cosmetic> all = new ArrayList<>(Cosmetics.in(slot));
+		all.sort(java.util.Comparator.comparing((Cosmetic c) -> !CosmeticManager.owns(c.id)));
 		if (search.isEmpty()) return all;
 		String q = search.toLowerCase(Locale.ROOT);
+		// "christmas", "xmas", "advent" or "limited" finds the advent calendar's limited editions.
+		boolean seasonal = !q.isBlank() && ("christmas".startsWith(q) || "xmas".startsWith(q) || "advent".startsWith(q) || "limited".startsWith(q));
 		List<Cosmetic> out = new ArrayList<>();
-		for (Cosmetic c : all) if (c.name.toLowerCase(Locale.ROOT).contains(q) || c.id.contains(q)) out.add(c);
+		for (Cosmetic c : all) {
+			if (c.name.toLowerCase(Locale.ROOT).contains(q) || c.id.contains(q) || (seasonal && c.adventDay > 0)) out.add(c);
+		}
 		return out;
 	}
 

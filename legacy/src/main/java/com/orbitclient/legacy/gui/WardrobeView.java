@@ -113,7 +113,7 @@ public final class WardrobeView {
 		}
 
 		// The cosmetics of this slot.
-		List<Cosmetic> items = Cosmetics.in(slot);
+		List<Cosmetic> items = items();
 		int cols = columns(), rows = (items.size() + cols - 1) / cols;
 		scrollRows = Math.max(0, Math.min(scrollRows, rows - visibleRows()));
 		CosmeticManager.Worn worn = CosmeticManager.own().get(slot);
@@ -239,7 +239,7 @@ public final class WardrobeView {
 			}
 			ty += 17;
 		}
-		List<Cosmetic> items = Cosmetics.in(slot);
+		List<Cosmetic> items = items();
 		int cols = columns();
 		for (int i = scrollRows * cols; i < items.size(); i++) {
 			int row = i / cols - scrollRows;
@@ -274,5 +274,12 @@ public final class WardrobeView {
 	/** The mouse wheel: positive scrolls down a row, negative up. */
 	public void scrolled(int rows) {
 		scrollRows = Math.max(0, scrollRows + rows);
+	}
+
+	/** This slot's cosmetics, what you own first: a newly claimed one (like an advent calendar door) is at the top. */
+	private List<Cosmetic> items() {
+		List<Cosmetic> list = new java.util.ArrayList<>(Cosmetics.in(slot));
+		list.sort(java.util.Comparator.comparing((Cosmetic c) -> !CosmeticManager.owns(c.id)));
+		return list;
 	}
 }
