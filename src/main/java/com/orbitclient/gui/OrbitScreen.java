@@ -304,15 +304,19 @@ public class OrbitScreen extends Screen {
 			renderDock(g, mx, my, eased);
 			renderPanel(g, mx, my, eased);
 			renderTooltip(g, mx, my);
-			String hint = "Scroll to spin  •  Click the core to toggle  •  Right-click a mod: quick toggle  •  Type to search";
-			// Centered between the dock and the panel, shrunk to fit.
+			// One line of help just under the ring (clear of the hotbar), at full size: the longest wording
+			// that fits between the dock and the panel, or none.
 			int left = dockX + 34, right = panelX - 10;
-			float hs = Math.min(0.75f, (right - left) / (float) font.width(hint));
-			g.pose().pushMatrix();
-			g.pose().translate((left + right) / 2f - font.width(hint) * hs / 2f, height - 12);
-			g.pose().scale(hs, hs);
-			UiText.text(g, hint, 0, 0, Theme.O_TEXT_FAINT);
-			g.pose().popMatrix();
+			int hintY = Math.min(height - 34, Math.round(cy + ringR + nodeR + 14));
+			for (String hint : new String[]{
+				"Scroll to spin  •  Click the core to toggle  •  Right-click: quick toggle",
+				"Scroll to spin  •  Right-click: quick toggle",
+				"Scroll to spin"}) {
+				if (font.width(hint) <= right - left) {
+					UiText.centered(g, hint, (left + right) / 2, hintY, Theme.O_TEXT_FAINT);
+					break;
+				}
+			}
 		} finally {
 			Render2D.alpha = 1f;
 		}
@@ -367,8 +371,13 @@ public class OrbitScreen extends Screen {
 			float thick = 2f + 2.5f * on + hover;
 			float a = searching ? 0.25f : 0.3f + 0.7f * Math.max(on, hover * 0.6f);
 			Shapes.arc(g, cx, cy, catR - thick / 2, catR + thick / 2, start, start + CAT_SWEEP, Render2D.withAlpha(CAT_COLORS[c], a));
-			float lr = catR + 10 + on * 2;
-			float lx = cx + (float) Math.cos(mid) * lr, ly = cy + (float) Math.sin(mid) * lr;
+			// The label sits just outside its arc: its centre is pushed out by exactly how far the label's box
+			// reaches back toward the dial in that direction, so the box clears the arc at every angle (and
+			// stays well inside the ring of mods).
+			float cos = (float) Math.cos(mid), sin = (float) Math.sin(mid);
+			float labelW = UiText.spacedWidth(CATEGORIES[c], true) * 0.5f, labelH = 5f;
+			float lr = catR + 4 + on * 2 + labelW / 2f * Math.abs(cos) + labelH / 2f * Math.abs(sin);
+			float lx = cx + cos * lr, ly = cy + sin * lr;
 			UiText.spacedSmall(g, CATEGORIES[c], lx, ly - 2, Render2D.lerpColor(Theme.O_TEXT_FAINT, CAT_COLORS[c], Math.max(on, hover)), true, 0.5f);
 		}
 
@@ -745,7 +754,10 @@ public class OrbitScreen extends Screen {
 			if ((System.currentTimeMillis() / 500) % 2 == 0) Render2D.fill(g, x + 35 + font.width(shown), y + 4, x + 36 + font.width(shown), y + 14, 0xFFFFFFFF);
 		} else {
 			boolean over = Render2D.hovered(mx, my, x + 30, y + 1, nameW, 16);
-			String count = (index + 1) + "/" + worlds.size() + "  •  " + WaypointManager.countIn(sub);
+			int points = WaypointManager.countIn(sub);
+			// The world's name first; then, dimmed, how many waypoints it has ("(4)"), and which of several
+			// worlds this is ("2/3  (4)") when the arrows switch between them.
+			String count = many ? (index + 1) + "/" + worlds.size() + "  (" + points + ")" : "(" + points + ")";
 			int countW = font.width(count);
 			UiText.fit(g, sub.name, x + 34, y + 5, nameW - countW - 14, over ? 0xFFFFFFFF : Theme.O_TEXT);
 			UiText.text(g, count, x + 26 + nameW - countW, y + 5, Theme.O_TEXT_FAINT);

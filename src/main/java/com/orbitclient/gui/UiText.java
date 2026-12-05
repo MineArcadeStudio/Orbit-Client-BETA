@@ -62,21 +62,24 @@ public final class UiText {
 		text(g, s, cx - font().width(s) / 2, y, color);
 	}
 
-	/** Draws text within maxW, shrinking long text (down to 70%) before truncating. Returns the drawn width. */
+	/** Draws text within maxW, ending it with "…" when it doesn't fit. Returns the drawn width. */
 	public static int fit(GuiGraphics g, String s, int x, int y, int maxW, int color) {
-		int w = font().width(s);
-		if (w <= maxW) {
-			text(g, s, x, y, color);
-			return w;
-		}
-		float scale = Math.max(0.7f, maxW / (float) w);
-		String shown = scale * w > maxW ? font().plainSubstrByWidth(s, (int) (maxW / scale)) : s;
-		g.pose().pushMatrix();
-		g.pose().translate(x, y + (1 - scale) * 4);
-		g.pose().scale(scale, scale);
-		text(g, shown, 0, 0, color);
-		g.pose().popMatrix();
-		return Math.round(font().width(shown) * scale);
+		String shown = ellipsize(s, maxW);
+		text(g, shown, x, y, color);
+		return font().width(shown);
+	}
+
+	/**
+	 * Shortens text to fit maxW, ending it with "..." (pixel text is never squeezed smaller: at a
+	 * fraction of its size the letters lose pixels and look broken).
+	 */
+	public static String ellipsize(String s, int maxW) {
+		if (maxW <= 0) return "";
+		if (font().width(s) <= maxW) return s;
+		String dots = "…";
+		int room = maxW - font().width(dots);
+		if (room <= 0) return "";
+		return font().plainSubstrByWidth(s, room).stripTrailing() + dots;
 	}
 
 	/** Word-wraps text to maxW, at most maxLines lines (the last one is truncated if needed). */
@@ -96,7 +99,7 @@ public final class UiText {
 		if (lines.size() > maxLines) {
 			java.util.List<String> cut = new java.util.ArrayList<>(lines.subList(0, maxLines));
 			String last = String.join(" ", lines.subList(maxLines - 1, lines.size()));
-			cut.set(maxLines - 1, font().plainSubstrByWidth(last, maxW - font().width("...")) + "...");
+			cut.set(maxLines - 1, ellipsize(last, maxW));
 			return cut;
 		}
 		return lines;

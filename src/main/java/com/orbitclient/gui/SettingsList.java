@@ -137,7 +137,8 @@ public class SettingsList {
 			Render2D.alpha = base * stagger;
 			float hover = anim("row" + id(row.setting), inList && Render2D.hovered(mx, my, x, ry, w, ROW_H), 16f);
 			Render2D.roundedRect(g, x, ry, w, row.h, 4, Render2D.lerpColor(Theme.O_ROW, Theme.O_ROW_HOVER, hover));
-			UiText.text(g, row.setting.getName(), x + 8, ry + 7, Theme.O_TEXT);
+			// The name gets what the control leaves, shortened with "..." rather than running under it.
+			UiText.fit(g, row.setting.getName(), x + 8, ry + 7, w - 16 - controlWidth(row.setting) - 8, Theme.O_TEXT);
 			control(g, new Row(row.setting, ry, row.h, row.picker), mx, my);
 		}
 		Render2D.alpha = base;
@@ -164,13 +165,35 @@ public class SettingsList {
 		Render2D.circle(g, sx + 5 + Math.round(t * 12), sy + 5, 4, 0xFFFFFFFF);
 	}
 
+	/** Width of a number's value column: wide enough for its longest value, so every slider lines up. */
+	private static int valueWidth(NumberSetting n) {
+		var font = UiText.font();
+		return Math.max(font.width(n.format()), Math.max(font.width(n.format(n.getMin())), font.width(n.format(n.getMax()))));
+	}
+
+	/** How much of the row's right side a setting's control takes (the name gets the rest). */
+	private int controlWidth(Setting<?> s) {
+		if (s instanceof BooleanSetting) return 22;
+		if (s instanceof NumberSetting n) return sliderWidth() + 8 + valueWidth(n);
+		if (s instanceof ModeSetting) return 90;
+		if (s instanceof ColorSetting) return 24;
+		if (s instanceof KeybindSetting) return 80;
+		if (s instanceof TextSetting) return Math.min(150, w / 2);
+		if (s instanceof ActionSetting a) return UiText.spacedWidth(a.get().toUpperCase(Locale.ROOT), true) * 4 / 5 + 16;
+		return 0;
+	}
+
+	private int sliderWidth() {
+		return Math.min(90, w / 3);
+	}
+
 	private void control(GuiGraphics g, Row row, int mx, int my) {
 		int rx = x + w - 8, ry = row.y;
 		Setting<?> s = row.setting;
 		if (s instanceof BooleanSetting b) {
 			drawSwitch(g, rx - 22, ry + 6, b.isOn(), b);
 		} else if (s instanceof NumberSetting n) {
-			int width = Math.min(100, w / 3), sx = rx - width;
+			int width = sliderWidth(), sx = rx - width;
 			float shown = Anim.approach(sliderShown.getOrDefault(n, (float) n.getPercent()), (float) n.getPercent(), 20f, dt);
 			sliderShown.put(n, shown);
 			float grow = anim("knob" + id(n), n == draggingSlider || Render2D.hovered(mx, my, sx - 4, ry + 3, width + 8, 16), 16f);
@@ -179,6 +202,7 @@ public class SettingsList {
 			Render2D.roundedRect(g, sx, ry + 10, fill, 2, 1, Theme.CAT_HUD);
 			Render2D.circle(g, sx + fill, ry + 11, 3 + Math.round(grow), 0xFFFFFFFF);
 			String v = n.format();
+			// Right-aligned in a fixed column, so values line up from row to row.
 			UiText.text(g, v, sx - 8 - UiText.font().width(v), ry + 7, Render2D.lerpColor(Theme.O_TEXT_DIM, 0xFFFFFFFF, grow));
 		} else if (s instanceof ModeSetting m) {
 			int bw = 90, bx = rx - bw;

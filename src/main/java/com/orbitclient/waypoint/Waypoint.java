@@ -5,7 +5,7 @@ import java.awt.Color;
 public class Waypoint {
 	/** Marker icons you can pick, and the menu icon each one uses. */
 	public static final String[] ICONS = {"Pin", "Home", "Flag", "Diamond", "Star", "Skull", "Sword"};
-	private static final String[] ICON_TEXTURES = {"waypoints", "wp_home", "wp_flag", "wp_diamond", "ui_star", "boss_bar", "wp_sword"};
+	private static final String[] ICON_TEXTURES = {"wp_pin", "wp_home", "wp_flag", "wp_diamond", "ui_star", "wp_skull", "wp_sword"};
 
 	public String name;
 	public int x, y, z;

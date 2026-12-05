@@ -35,12 +35,18 @@ public abstract class HudModule extends Module {
 
 	public abstract int getHeight();
 
+	/**
+	 * Where the mod is drawn, kept on screen: a mod that grew since it was placed (a longer potion name,
+	 * more armor) or a smaller window never pushes it past the edge.
+	 */
 	public int getX(int screenWidth) {
-		return (int) Math.round(xPercent * screenWidth);
+		int x = (int) Math.round(xPercent * screenWidth);
+		return Math.max(0, Math.min(screenWidth - getScaledWidth(), x));
 	}
 
 	public int getY(int screenHeight) {
-		return (int) Math.round(yPercent * screenHeight);
+		int y = (int) Math.round(yPercent * screenHeight);
+		return Math.max(0, Math.min(screenHeight - getScaledHeight(), y));
 	}
 
 	/**

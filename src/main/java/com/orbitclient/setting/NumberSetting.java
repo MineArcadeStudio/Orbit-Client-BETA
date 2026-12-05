@@ -47,9 +47,14 @@ public class NumberSetting extends Setting<Double> {
 	}
 
 	public String format() {
-		if (step >= 1) return String.valueOf(getInt());
-		if (step >= 0.1) return String.format("%.1f", value);
-		return String.format("%.2f", value);
+		return format(value);
+	}
+
+	/** How a value of this setting is shown (same digits for every value, so they line up). */
+	public String format(double v) {
+		if (step >= 1) return String.valueOf((int) Math.round(v));
+		if (step >= 0.1) return String.format("%.1f", v);
+		return String.format("%.2f", v);
 	}
 
 	@Override

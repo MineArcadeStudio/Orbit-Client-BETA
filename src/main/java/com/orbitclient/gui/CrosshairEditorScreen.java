@@ -196,6 +196,18 @@ public class CrosshairEditorScreen extends Screen {
 			g.disableScissor();
 			maxScroll = Math.max(0, height + 8 - (contentBottom() - contentTop()));
 			scrollTarget = Math.max(0, Math.min(maxScroll, scrollTarget));
+			// Soft edges where content scrolls out of view, and a thin bar, so it reads as scrollable
+			// instead of cut off.
+			int top = contentTop(), bottom = contentBottom();
+			float fadeTop = Anim.clamp01(scroll / 12f), fadeBottom = Anim.clamp01((maxScroll - scroll) / 12f);
+			if (fadeTop > 0.01f) Render2D.gradient(g, px + 1, top, px + pw - 1, top + 12, Render2D.withAlpha(0xFF101219, 0.95f * fadeTop), 0x00101219);
+			if (fadeBottom > 0.01f) Render2D.gradient(g, px + 1, bottom - 12, px + pw - 1, bottom, 0x00101219, Render2D.withAlpha(0xFF101219, 0.95f * fadeBottom));
+			if (maxScroll > 0) {
+				int trackH = bottom - top - 4;
+				int thumbH = Math.max(16, Math.round(trackH * (trackH / (float) (trackH + maxScroll))));
+				int thumbY = top + 2 + Math.round((trackH - thumbH) * Math.min(1f, scroll / maxScroll));
+				Render2D.roundedRect(g, px + pw - 6, thumbY, 2, thumbH, 1, 0x50FFFFFF);
+			}
 		} finally {
 			Render2D.alpha = 1f;
 			g.pose().popMatrix();
