@@ -5,6 +5,25 @@ onto the GitHub release page (and the Discord announcement), so write it for pla
 will notice, then what was fixed, with the Minecraft versions it affects. A release without a
 section here does not build.
 
+## v1.1.11
+
+**New Minecraft-style icons, tidier menus, and your advent calendar cosmetics where you can find them.**
+
+- Every icon in the Orbit menus is redrawn as pixel art in the style of Minecraft's own items: a diamond
+  chestplate for Armor Status, a clock, a spyglass for Zoom, a torch for Fullbright, a chest for Item
+  Counter and so on. Mods that are switched off show their icon dimmed.
+- Wardrobe: the cosmetics you own come first. The advent calendar's limited editions were added at the end
+  of each list, past what fits on the wardrobe ring, so it looked like they were missing. Searching
+  "christmas", "xmas", "advent" or "limited" finds them all.
+- Mod settings: long setting names no longer run under their switch or button, and number values line up.
+- Long text ends with "..." instead of being squeezed into a smaller, broken-looking size.
+- The mod menu's category labels no longer cross the coloured arcs, and the help line sits under the ring
+  instead of on top of the hotbar.
+- The crosshair editor shows that it scrolls instead of looking cut off.
+- HUD mods always stay on screen: Potion Effects no longer runs off the right edge.
+- Waypoints: a clearer world bar, and pins and skulls have their own icons.
+- Menus and icons: Minecraft 1.15 to 26.3. Wardrobe order: every version, 1.8.9 to 26.3.
+
 ## v1.1.10
 
 **Borderless Fullscreen, like Lunar's.**
