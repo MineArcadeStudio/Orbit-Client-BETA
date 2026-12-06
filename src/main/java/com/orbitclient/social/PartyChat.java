@@ -3,10 +3,9 @@ package com.orbitclient.social;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.orbitclient.cosmetics.CosmeticSync;
+import com.orbitclient.voice.Ringtone;
 import com.orbitclient.voice.VoiceLink;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
-import net.minecraft.sounds.SoundEvents;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
@@ -20,8 +19,10 @@ import java.util.function.Consumer;
  * Calls are set up through the friends server (/party/...); the voice goes through its UDP relay (see VoiceLink).
  * Everything here is read and changed on the game thread; network calls run on one worker thread.
  *
- * <p>Windows only for now. The same account in Orbit Launcher is in the same party; the launcher stops its own
- * audio while a game with Orbit Client is running, so this client takes over the call.
+ * <p>Windows only for now. The same account in Orbit Launcher is in the same party, and the server says which of
+ * the two has the call's audio ({@code voice.device}). A call started in the launcher stays there when the game
+ * starts: the game offers to move it here (the answer key, or MOVE CALL HERE in the Friends screen). If the
+ * launcher closes, the server hands the call to the game by itself.
  */
 public final class PartyChat {
 	public static final int MAX_PARTY = 8;
@@ -48,6 +49,11 @@ public final class PartyChat {
 	private static volatile boolean polling;
 	private static boolean enabled;
 	private static String voiceConfig = "";
+	/** Which app has the call's audio: "game", "launcher", or "legacy" (a server from before devices). */
+	private static String holder = "";
+	/** The call we already said "your call is in the launcher" for. */
+	private static String toldAbout;
+	private static float ringVolume = 0.7f;
 	/** When the current call started (for the timer), or 0. */
 	private static long callStarted;
 	private static final VoiceLink VOICE = new VoiceLink();
@@ -109,6 +115,16 @@ public final class PartyChat {
 		return VOICE;
 	}
 
+	/** Whether you're in a call whose audio is in Orbit Launcher right now (it can be moved here). */
+	public static boolean callInLauncher() {
+		return partyId != null && "launcher".equals(holder);
+	}
+
+	/** Ringtone volume, 0 (off) to 1; set from the Party Chat mod's settings. */
+	public static void ringVolume(float volume) {
+		ringVolume = volume;
+	}
+
 	/** Party Chat's own server (calls and voice), apart from the cosmetics and friends server. */
 	static final String PARTY_SERVER = "https://party.minearcade.org";
 
@@ -145,7 +161,7 @@ public final class PartyChat {
 		WORKER.execute(() -> {
 			JsonObject reply = null;
 			try {
-				reply = Friends.call(server, partyServer(), "/party/poll", null);
+				reply = Friends.call(server, partyServer(), "/party/poll?device=game", null);
 			} catch (Exception e) {
 				// Shown as "reconnecting" by keeping the last state; try again a bit later.
 			}
@@ -169,7 +185,9 @@ public final class PartyChat {
 		ringing = List.of();
 		invites = List.of();
 		voiceConfig = "";
+		holder = "";
 		VOICE.stop();
+		Ringtone.stop();
 	}
 
 	private static void apply(JsonObject reply) {
@@ -215,20 +233,36 @@ public final class PartyChat {
 		else if (!partyId.equals(oldParty)) callStarted = System.currentTimeMillis();
 		for (Invite invite : invites) {
 			boolean isNew = oldInvites.stream().noneMatch(o -> o.party().equals(invite.party()));
-			if (isNew && testTalking == null) {
-				Friends.toast("Party Chat", name(invite.fromName()) + " is calling you");
-				ring();
+			if (isNew && testTalking == null) Friends.toast("Party Chat", name(invite.fromName()) + " is calling you");
+		}
+		// The ringtone loops while a call is waiting to be answered.
+		if (!invites.isEmpty() && testTalking == null && ringVolume > 0) Ringtone.play(ringVolume);
+		else Ringtone.stop();
+
+		// Voice: connect when this game has the call's audio, with the key the server handed out; stop when not.
+		JsonElement voice = reply.get("voice");
+		JsonObject v0 = null;
+		holder = "";
+		if (voice != null && !voice.isJsonNull()) {
+			// The voice settings without "device", so moving the call doesn't look like a new connection.
+			v0 = new JsonObject();
+			holder = "legacy";
+			for (java.util.Map.Entry<String, JsonElement> e : voice.getAsJsonObject().entrySet()) {
+				if (e.getKey().equals("device")) holder = e.getValue().getAsString();
+				else v0.add(e.getKey(), e.getValue());
 			}
 		}
-
-		// Voice: connect when in a party, with the key the server handed out; stop when not.
-		JsonElement voice = reply.get("voice");
-		String config = voice == null || voice.isJsonNull() ? "" : voice.toString();
+		boolean here = "game".equals(holder) || "legacy".equals(holder);
+		String config = v0 == null || !here ? "" : v0.toString();
+		if (partyId != null && "launcher".equals(holder) && !partyId.equals(toldAbout) && testTalking == null) {
+			toldAbout = partyId;
+			Friends.toast("Party Chat", "Your call is in Orbit Launcher. Press " + answerKey() + " to move it here");
+		}
 		if (!config.equals(voiceConfig)) {
 			voiceConfig = config;
 			VOICE.stop();
 			if (!config.isEmpty()) {
-				JsonObject v = voice.getAsJsonObject();
+				JsonObject v = v0;
 				if (v.get("port").getAsInt() > 0) {
 					VOICE.start(v.get("host").getAsString(), v.get("port").getAsInt(), v.get("slot").getAsInt(),
 						Base64.getDecoder().decode(v.get("key").getAsString()));
@@ -237,9 +271,9 @@ public final class PartyChat {
 		}
 	}
 
-	private static void ring() {
-		Minecraft mc = Minecraft.getInstance();
-		mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 0.6f));
+	private static String answerKey() {
+		com.orbitclient.module.hud.PartyChatModule mod = com.orbitclient.module.ModuleManager.get(com.orbitclient.module.hud.PartyChatModule.class);
+		return mod == null ? "Y" : mod.acceptKey.getKeyName();
 	}
 
 	private static String name(String name) {
@@ -263,6 +297,18 @@ public final class PartyChat {
 
 	public static void leave(Consumer<String> done) {
 		action("/party/leave", done);
+	}
+
+	/** Looks GIFs up on Party Chat's server (only G-rated ones come back). Blocking: worker threads only. */
+	public static JsonObject gifs(String ids) throws Exception {
+		String server = CosmeticSync.server();
+		if (server == null) throw new IllegalStateException("offline");
+		return Friends.call(server, partyServer(), "/gifs/get?ids=" + ids, null);
+	}
+
+	/** Moves your side of the call from Orbit Launcher to this game. */
+	public static void moveHere(Consumer<String> done) {
+		action("/party/move?to=game", done);
 	}
 
 	/** The newest unanswered call, for the accept/decline keys and the HUD. */
@@ -289,7 +335,7 @@ public final class PartyChat {
 			String error = null;
 			JsonObject reply = null;
 			try {
-				reply = Friends.call(server, partyServer(), path, null);
+				reply = Friends.call(server, partyServer(), path + (path.contains("?") ? "&" : "?") + "device=game", null);
 			} catch (Friends.ActionException e) {
 				error = e.getMessage();
 			} catch (Exception e) {

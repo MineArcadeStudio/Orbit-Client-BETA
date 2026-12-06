@@ -5,6 +5,23 @@ onto the GitHub release page (and the Discord announcement), so write it for pla
 will notice, then what was fixed, with the Minecraft versions it affects. A release without a
 section here does not build.
 
+## v1.1.12-beta.2
+
+**Beta: move a call from Orbit Launcher into the game, a ringtone, and GIFs in chat.**
+
+- A call you start in Orbit Launcher now stays there when the game opens, so you aren't cut off while
+  Minecraft loads. The Party Chat HUD then shows "Y: move call here": press it, or use MOVE CALL HERE in
+  the Friends screen, to talk in game.
+- Fixed: in-game calls didn't send your voice unless you held B. Party Chat is now voice activated by
+  default, like the launcher. Push to Talk is still in the mod's settings (How to Talk), and the HUD shows
+  the key while it's on.
+- Incoming calls play a ringtone until you answer or decline. Set its volume, or turn it off, with
+  Ringtone Volume in the mod's settings.
+- GIFs sent from Orbit Launcher play in the Friends screen's chat. Only family-friendly (G-rated) GIFs are
+  shown.
+- Group calls from Orbit Launcher's new groups ring here like any other call.
+- Windows only for now. Minecraft 1.15 to 26.3.
+
 ## v1.1.12-beta.1
 
 **Beta: Party Chat, voice calls with your Orbit friends on any server.**

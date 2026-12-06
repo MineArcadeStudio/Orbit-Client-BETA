@@ -595,7 +595,7 @@ tasks.register('exportCosmetics', JavaExec) {
 		['FormattedCharSequence text', 'Object text'],
 		['Map<FormattedCharSequence, Entry>', 'Map<Object, Entry>'],
 		['FormattedCharSequence pendingText', 'Object pendingText'],
-		['for (FormattedText line : font.getSplitter().splitLines(m.text(), bubbleMax - 12, Style.EMPTY)) lines.add(line.getString());', 'lines.addAll(font.split(m.text(), bubbleMax - 12));'],
+		['if (!text.isEmpty()) for (FormattedText line : font.getSplitter().splitLines(text, bubbleMax - 12, Style.EMPTY)) lines.add(line.getString());', 'if (!text.isEmpty()) lines.addAll(font.split(text, bubbleMax - 12));'],
 		['plainSubstrByWidth(', 'substrByWidth('],
 		['s.withColor(0x8C7BFF)', 's.setColor(net.minecraft.ChatFormatting.LIGHT_PURPLE)'],
 		['s.withColor(0x3FD07A)', 's.setColor(net.minecraft.ChatFormatting.GREEN)'],

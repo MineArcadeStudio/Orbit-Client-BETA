@@ -246,7 +246,7 @@ public final class Friends {
 			if (chat.size() > CHAT_HISTORY) chat.removeFirst();
 			if (!from.equals(me) && loaded && !other.equals(openChat)) {
 				UNREAD.merge(other, 1, Integer::sum);
-				if (notify) toast(names.getOrDefault(other, "A friend"), str(o, "text"));
+				if (notify) toast(names.getOrDefault(other, "A friend"), str(o, "text").replaceAll("\\[gif:[A-Za-z0-9]{1,40}\\]", "GIF").trim());
 			}
 		}
 

@@ -408,18 +408,33 @@ public final class FriendsScreen extends net.minecraft.client.gui.screens.Screen
 		for (int i = messages.size() - 1; i >= 0; i--) {
 			Friends.Message m = messages.get(i);
 			boolean mine = m.from().equals(me);
+			// A GIF from Orbit Launcher's picker shows as a moving picture under the text.
+			String gifId = ChatGifs.firstId(m.text());
+			String text = gifId == null ? m.text() : ChatGifs.textWithout(m.text());
+			ChatGifs.Gif gif = gifId == null ? null : ChatGifs.get(gifId);
+			int gifW = 0, gifH = 0;
+			if (gifId != null) {
+				if (gif != null) {
+					gifW = Math.min(gif.width(), bubbleMax - 12);
+					gifH = Math.round(gif.height() * (gifW / (float) gif.width()));
+				} else {
+					text = (text.isEmpty() ? "" : text + " ") + (ChatGifs.missing(gifId) ? "[GIF unavailable]" : "[GIF loading...]");
+				}
+			}
 			List<String> lines = new ArrayList<>();
-			for (FormattedText line : font.getSplitter().splitLines(m.text(), bubbleMax - 12, Style.EMPTY)) lines.add(line.getString());
-			int textW = 0;
+			if (!text.isEmpty()) for (FormattedText line : font.getSplitter().splitLines(text, bubbleMax - 12, Style.EMPTY)) lines.add(line.getString());
+			int textW = gifW;
 			for (String line : lines) textW = Math.max(textW, font.width(line));
 			String time = TIME.format(new Date(m.time()));
-			int bw2 = Math.max(textW, font.width(time)) + 12, bh = lines.size() * 10 + 14;
+			int gifSpace = gifH > 0 ? gifH + (lines.isEmpty() ? 0 : 3) : 0;
+			int bw2 = Math.max(textW, font.width(time)) + 12, bh = lines.size() * 10 + gifSpace + 14;
 			y -= bh;
 			total += bh + 4;
 			if (y + bh >= chatTop && y <= chatBottom) {
 				int bx2 = mine ? x + w - bw2 : x;
 				Render2D.roundedRect(g, bx2, y, bw2, bh, 6, mine ? 0xFF2B3E6E : Theme.O_ROW);
 				for (int l = 0; l < lines.size(); l++) UiText.text(g, lines.get(l), bx2 + 6, y + 4 + l * 10, 0xFFFFFFFF);
+				if (gif != null) ChatGifs.draw(g, gif, bx2 + 6, y + 4 + lines.size() * 10 + (lines.isEmpty() ? 0 : 3), gifW, gifH);
 				UiText.text(g, time, mine ? bx2 + bw2 - 6 - font.width(time) : bx2 + 6, y + bh - 10, mine ? 0xFF8EA4D8 : Theme.O_TEXT_FAINT);
 			}
 			y -= 4;
@@ -516,7 +531,8 @@ public final class FriendsScreen extends net.minecraft.client.gui.screens.Screen
 			return;
 		}
 		com.orbitclient.voice.VoiceLink voice = PartyChat.voice();
-		String talkHint = mod.mode.is("Push to Talk") ? "Hold " + mod.talkKey.getKeyName() + " to talk" : "Voice activation: just talk";
+		String talkHint = PartyChat.callInLauncher() ? "Your call is in Orbit Launcher"
+			: mod.mode.is("Push to Talk") ? "Hold " + mod.talkKey.getKeyName() + " to talk" : "Voice activation: just talk";
 
 		if (!PartyChat.inParty()) {
 			// Nobody in a call yet: what Party Chat is and how to start.
@@ -583,6 +599,11 @@ public final class FriendsScreen extends net.minecraft.client.gui.screens.Screen
 		String deafen = voice.deafened ? "UNDEAFEN" : "DEAFEN";
 		bw = font.width(deafen) + 16;
 		pill(g, mx, my, deafen, bx, by, bw, voice.deafened ? Theme.DISABLED : Theme.CAT_HUD, null, () -> voice.deafened = !voice.deafened);
+		if (PartyChat.callInLauncher()) {
+			bx += bw + 6;
+			bw = font.width("MOVE CALL HERE") + 16;
+			pill(g, mx, my, "MOVE CALL HERE", bx, by, bw, Theme.ON, null, () -> PartyChat.moveHere(done("Your call is in Minecraft now")));
+		}
 		bw = font.width("LEAVE CALL") + 16;
 		pill(g, mx, my, "LEAVE CALL", x + w - bw, by, bw, Theme.DISABLED, null, () -> PartyChat.leave(done("You left the call")));
 	}

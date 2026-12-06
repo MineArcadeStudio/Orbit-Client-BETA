@@ -33,6 +33,7 @@ public class PartyChatModule extends HudModule {
 	public final NumberSetting micVolume;
 	public final NumberSetting speakerVolume;
 	public final NumberSetting sensitivity;
+	public final NumberSetting ringtoneVolume;
 	public final BooleanSetting showOverlay;
 
 	private boolean acceptWasDown, declineWasDown;
@@ -44,13 +45,16 @@ public class PartyChatModule extends HudModule {
 		setIcon(Items.NOTE_BLOCK);
 		markNew();
 		setDefaultEnabled(true);
-		mode = add(new ModeSetting("Talk Mode", "Push to Talk", "Push to Talk", "Voice Activation"));
+		// A new setting name (it was "Talk Mode", push to talk by default): everyone starts on voice activation, so
+		// a call works without holding a key, like in the launcher.
+		mode = add(new ModeSetting("How to Talk", "Voice Activation", "Voice Activation", "Push to Talk"));
 		talkKey = add(new KeybindSetting("Push to Talk Key", GLFW.GLFW_KEY_B));
 		acceptKey = add(new KeybindSetting("Answer Call Key", GLFW.GLFW_KEY_Y));
 		declineKey = add(new KeybindSetting("Decline Call Key", GLFW.GLFW_KEY_N));
 		sensitivity = add(new NumberSetting("Voice Activation Level", 42, 20, 60, 1));
 		micVolume = add(new NumberSetting("Microphone Volume", 100, 0, 200, 5));
 		speakerVolume = add(new NumberSetting("Party Volume", 100, 0, 200, 5));
+		ringtoneVolume = add(new NumberSetting("Ringtone Volume", 70, 0, 100, 5));
 		showOverlay = add(new BooleanSetting("Show Call Overlay", true));
 	}
 
@@ -64,10 +68,16 @@ public class PartyChatModule extends HudModule {
 		voice.activationDb = -sensitivity.get().floatValue();
 		voice.micGain = micVolume.get().floatValue() / 100f;
 		voice.outputGain = speakerVolume.get().floatValue() / 100f;
+		PartyChat.ringVolume(ringtoneVolume.get().floatValue() / 100f);
 
 		boolean accept = inGame && acceptKey.isDown(), decline = inGame && declineKey.isDown();
 		PartyChat.Invite invite = PartyChat.latestInvite();
-		if (invite != null && accept && !acceptWasDown) {
+		if (invite == null && accept && !acceptWasDown && PartyChat.callInLauncher()) {
+			// No call ringing: the answer key moves a call that's in Orbit Launcher to this game.
+			answer = "Moving your call here...";
+			answerUntil = System.currentTimeMillis() + 4000;
+			PartyChat.moveHere(error -> answer(error == null ? "Your call is in Minecraft now" : error));
+		} else if (invite != null && accept && !acceptWasDown) {
 			answer = "Joining...";
 			answerUntil = System.currentTimeMillis() + 4000;
 			PartyChat.accept(invite, error -> answer(error == null ? "" : error));
@@ -130,7 +140,13 @@ public class PartyChatModule extends HudModule {
 				ry += ROW;
 			}
 			String problem = voice.problem();
-			if (!problem.isEmpty()) Render2D.text(g, mc.font, fit(problem, WIDTH - PAD * 2), PAD, ry + 1, 0xFFFF7A6B, true);
+			if (PartyChat.callInLauncher()) {
+				key(g, acceptKey.getKeyName(), "move call here", PAD, ry + 1, TALKING);
+			} else if (!problem.isEmpty()) {
+				Render2D.text(g, mc.font, fit(problem, WIDTH - PAD * 2), PAD, ry + 1, 0xFFFF7A6B, true);
+			} else if (mode.is("Push to Talk")) {
+				key(g, talkKey.getKeyName(), "hold to talk", PAD, ry + 1, 0xFF5A6478);
+			}
 			y += h + 4;
 		}
 		if (!answer.isEmpty() && System.currentTimeMillis() < answerUntil) {
@@ -176,7 +192,8 @@ public class PartyChatModule extends HudModule {
 
 	private int callHeight(boolean preview) {
 		int rows = preview ? 3 : PartyChat.members().size() + PartyChat.ringing().size();
-		return PAD + 13 + rows * ROW + (!preview && !PartyChat.voice().problem().isEmpty() ? 11 : 0) + PAD - 3;
+		boolean note = !preview && (PartyChat.callInLauncher() || !PartyChat.voice().problem().isEmpty() || mode.is("Push to Talk"));
+		return PAD + 13 + rows * ROW + (note ? 12 : 0) + PAD - 3;
 	}
 
 	private String fit(String text, int width) {
