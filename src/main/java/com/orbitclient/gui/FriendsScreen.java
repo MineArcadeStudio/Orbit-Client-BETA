@@ -1,6 +1,7 @@
 package com.orbitclient.gui;
 
 import com.orbitclient.social.Friends;
+import com.orbitclient.social.PartyChat;
 import com.orbitclient.util.Anim;
 import com.orbitclient.util.Icons;
 import com.orbitclient.util.Render2D;
@@ -35,7 +36,7 @@ import java.util.UUID;
  * home screen. Everything comes from {@link Friends}.
  */
 public final class FriendsScreen extends net.minecraft.client.gui.screens.Screen {
-	private enum Tab {FRIENDS, REQUESTS, BLOCKED}
+	private enum Tab {FRIENDS, REQUESTS, BLOCKED, PARTY}
 
 	private record Hit(int x, int y, int w, int h, Runnable action) {
 	}
@@ -152,6 +153,7 @@ public final class FriendsScreen extends net.minecraft.client.gui.screens.Screen
 			renderAddRow(g, mx, my);
 			renderList(g, mx, my);
 			if (friend != null) renderChat(g, mx, my, friend);
+			else if (tab == Tab.PARTY) renderParty(g, mx, my);
 			else renderEmptyRight(g);
 			renderStatus(g);
 		} finally {
@@ -187,6 +189,11 @@ public final class FriendsScreen extends net.minecraft.client.gui.screens.Screen
 		UiText.text(g, online + " online", px + 20 + UiText.spacedWidth("FRIENDS", true), py + 12, online > 0 ? Theme.ON : Theme.O_TEXT_FAINT);
 
 		boolean overClose = hit(mx, my, px + pw - 22, py + 8, 14, 14, this::onClose);
+		int calls = PartyChat.invites().size();
+		String partyLabel = partyLabel();
+		// The PARTY button sits at the end of the left column's title row, clear of the chat's buttons.
+		int partyX = px + leftW - 12 - (font.width(partyLabel) + 12);
+		tabPill(g, mx, my, Tab.PARTY, partyLabel, calls, partyX, py + 8);
 		Icons.drawCentered(g, "ui_close", px + pw - 15, py + 15, 9, overClose ? 0xFFFFFFFF : Theme.O_TEXT_DIM);
 
 		// Tabs
@@ -242,6 +249,20 @@ public final class FriendsScreen extends net.minecraft.client.gui.screens.Screen
 				for (Friends.Person p : Friends.outgoing()) {
 					y = personRow(g, rmx, rmy, p, y, "CANCEL", Theme.O_TEXT_DIM, () -> Friends.remove(p.uuid(), done("Request cancelled")), null, null);
 				}
+			}
+			case PARTY -> {
+				if (!PartyChat.invites().isEmpty()) {
+					y = section(g, "INCOMING CALLS", y);
+					for (PartyChat.Invite i : PartyChat.invites()) {
+						String who = name(i.from(), i.fromName());
+						y = personRow(g, rmx, rmy, new Friends.Person(i.from(), i.fromName()), y, "ANSWER", Theme.ON,
+							() -> PartyChat.accept(i, done("You joined " + who + "'s call")), "DECLINE", () -> PartyChat.decline(i, done("Call declined")));
+					}
+					y += 4;
+				}
+				y = section(g, PartyChat.inParty() ? "INVITE A FRIEND" : "CALL A FRIEND", y);
+				if (Friends.friends().isEmpty()) y = emptyList(g, y, Friends.loaded() ? "Add friends first: they need Orbit Client too." : "Loading friends...");
+				for (Friends.Friend f : Friends.friends()) y = callRow(g, rmx, rmy, f, y);
 			}
 			case BLOCKED -> {
 				if (Friends.blocked().isEmpty()) y = emptyList(g, y, "Nobody blocked. Blocked players can't add or message you.");
@@ -351,6 +372,16 @@ public final class FriendsScreen extends net.minecraft.client.gui.screens.Screen
 		bx -= bw + 4;
 		pill(g, mx, my, "REMOVE", bx, py + 14, bw, Theme.O_TEXT_DIM, "remove" + f.uuid(),
 			() -> Friends.remove(f.uuid(), done("Removed " + shown + " from your friends")));
+		if (PartyChat.supported()) {
+			boolean inCall = PartyChat.inParty(f.uuid()), ringing = PartyChat.isRinging(f.uuid());
+			String label = inCall ? "IN CALL" : ringing ? "RINGING" : PartyChat.inParty() ? "INVITE" : "CALL";
+			bw = font.width(label) + 16;
+			bx -= bw + 4;
+			pill(g, mx, my, label, bx, py + 14, bw, inCall || ringing ? Theme.O_TEXT_DIM : Theme.ON, null, () -> {
+				if (!inCall && !ringing) PartyChat.call(f.uuid(), done("Calling " + shown + "..."));
+				tab = Tab.PARTY;
+			});
+		}
 		if (f.joinable()) {
 			bw = font.width("JOIN") + 16;
 			bx -= bw + 4;
@@ -402,6 +433,160 @@ public final class FriendsScreen extends net.minecraft.client.gui.screens.Screen
 		pill(g, mx, my, "SEND", x + iw + 6, iy + 1, 48, Theme.CAT_HUD, null, this::sendMessage);
 	}
 
+	// ---------------------------------------------------------------- Party Chat
+
+	private static final int TALKING = 0xFF43D17A, BETA = 0xFFFFB020;
+
+	/** The header's PARTY button: how many are in your call, or how many calls are ringing. */
+	private static String partyLabel() {
+		int calls = PartyChat.invites().size();
+		return PartyChat.inParty() ? "PARTY " + PartyChat.members().size() : calls > 0 ? "CALL " + calls : "PARTY";
+	}
+
+	/** A friend in the PARTY tab's list, with CALL / INVITE (or where they are in your call). */
+	private int callRow(GuiGraphics g, int mx, int my, Friends.Friend f, int y) {
+		int x = px + 6, w = leftW - 12;
+		boolean visible = y + ROW_H > listTop && y < listBottom;
+		boolean over = visible && Render2D.hovered(mx, my, x, y, w, ROW_H - 2);
+		float hov = anim("crow" + f.uuid(), over, 18f);
+		if (hov > 0.01f) Render2D.roundedRect(g, x, y, w, ROW_H - 2, 6, Render2D.withAlpha(Theme.O_ROW_HOVER, hov * 0.7f));
+		Heads.draw(g, f.uuid(), f.name(), x + 8, y + 5, 16, Render2D.a(f.online() ? 0xFFFFFFFF : 0xFF7A7F8C));
+		Shapes.disc(g, x + 23, y + 20, 3.2f, 0xFF101219);
+		Shapes.disc(g, x + 23, y + 20, 2.2f, f.online() ? Theme.ON : Theme.OFF);
+		boolean inCall = PartyChat.inParty(f.uuid()), ringing = PartyChat.isRinging(f.uuid());
+		boolean calling = PartyChat.invites().stream().anyMatch(i -> i.from().equals(f.uuid()));
+		String action = inCall ? "IN CALL" : ringing ? "RINGING" : calling ? "CALLING" : PartyChat.inParty() ? "INVITE" : "CALL";
+		int aw = font.width(action) + 12;
+		UiText.fit(g, name(f.uuid(), f.name()), x + 30, y + 4, w - 40 - aw, f.online() ? 0xFFFFFFFF : Theme.O_TEXT_DIM);
+		UiText.fit(g, f.online() ? f.status() : "Offline: can't ring", x + 30, y + 15, w - 40 - aw, f.online() ? Theme.O_TEXT_FAINT : Theme.O_TEXT_FAINT);
+		if (!visible) return y + ROW_H;
+		if (inCall || ringing || calling) {
+			UiText.text(g, action, x + w - 6 - font.width(action), y + 9, inCall || calling ? TALKING : Theme.O_TEXT_FAINT);
+		} else if (f.online()) {
+			String shown = name(f.uuid(), f.name());
+			pill(g, mx, my, action, x + w - 6 - aw, y + 6, aw, Theme.ON, null,
+				() -> PartyChat.call(f.uuid(), done((PartyChat.inParty() ? "Inviting " : "Calling ") + shown + "...")));
+		}
+		return y + ROW_H;
+	}
+
+	/** One person in the call: head, name and what they're doing; glows green while they talk. */
+	private void memberTile(GuiGraphics g, UUID uuid, String rawName, String status, int statusColor, boolean talking, boolean dim, int x, int y, int w, int h) {
+		float glow = anim("talk" + uuid, talking, 16f);
+		Render2D.roundedRectBordered(g, x, y, w, h, 7, Theme.O_ROW, Render2D.lerpColor(0x22FFFFFF, TALKING, glow));
+		if (glow > 0.01f) Render2D.roundedRect(g, x + 1, y + 1, w - 2, h - 2, 6, Render2D.withAlpha(0xFF153823, glow * 0.6f));
+		int head = 24;
+		Heads.draw(g, uuid, rawName, x + (w - head) / 2, y + 7, head, Render2D.a(dim ? 0x80FFFFFF : 0xFFFFFFFF));
+		String shown = name(uuid, rawName);
+		int nw = Math.min(font.width(shown), w - 8);
+		UiText.fit(g, shown, x + (w - nw) / 2, y + 36, w - 8, dim ? Theme.O_TEXT_DIM : 0xFFFFFFFF);
+		if (!status.isEmpty()) {
+			int sw = Math.min(font.width(status), w - 8);
+			UiText.fit(g, status, x + (w - sw) / 2, y + 47, w - 8, talking ? TALKING : statusColor);
+		}
+	}
+
+	private void badge(GuiGraphics g, String text, int x, int y, int fill, int textColor) {
+		int w = font.width(text) + 8;
+		Render2D.roundedRect(g, x, y, w, 12, 5, fill);
+		UiText.text(g, text, x + 4, y + 2, textColor);
+	}
+
+	private void renderParty(GuiGraphics g, int mx, int my) {
+		int x = px + leftW + 16, w = pw - leftW - 32, cx = x + w / 2;
+		UiText.spaced(g, "PARTY CHAT", x, py + 14, 0xFFFFFFFF, true);
+		badge(g, "BETA", x + UiText.spacedWidth("PARTY CHAT", true) + 6, py + 12, BETA, 0xFF2A1E00);
+		if (PartyChat.inParty()) {
+			String time = PartyChat.callTime();
+			int tw = font.width(time), tx = px + pw - 30 - tw;
+			// Live dot and the call's length, on the title line left of the close button.
+			Shapes.disc(g, tx - 7, py + 17.5f, 2.5f, TALKING);
+			UiText.text(g, time, tx, py + 14, Theme.O_TEXT_DIM);
+		}
+		Render2D.fill(g, x, py + 40, x + w, py + 41, 0x14FFFFFF);
+		if (!PartyChat.supported()) {
+			UiText.centered(g, "Party Chat is Windows-only in the beta.", cx, py + ph / 2 - 6, Theme.O_TEXT_FAINT);
+			return;
+		}
+		com.orbitclient.module.hud.PartyChatModule mod = com.orbitclient.module.ModuleManager.get(com.orbitclient.module.hud.PartyChatModule.class);
+		if (!mod.isEnabled()) {
+			UiText.centered(g, "Party Chat is switched off.", cx, py + ph / 2 - 16, Theme.O_TEXT_DIM);
+			int bw = font.width("TURN ON") + 16;
+			pill(g, mx, my, "TURN ON", cx - bw / 2, py + ph / 2, bw, Theme.ON, null, () -> mod.setEnabled(true));
+			return;
+		}
+		com.orbitclient.voice.VoiceLink voice = PartyChat.voice();
+		String talkHint = mod.mode.is("Push to Talk") ? "Hold " + mod.talkKey.getKeyName() + " to talk" : "Voice activation: just talk";
+
+		if (!PartyChat.inParty()) {
+			// Nobody in a call yet: what Party Chat is and how to start.
+			int y = py + ph / 2 - 34;
+			UiText.centered(g, "You're not in a call", cx, y, 0xFFFFFFFF);
+			y += 16;
+			for (String line : UiText.wrap("Talk with friends wherever they're playing, even on different servers. Up to "
+				+ PartyChat.MAX_PARTY + " people. Pick a friend on the left and press CALL.", w - 40, 3)) {
+				UiText.centered(g, line, cx, y, Theme.O_TEXT_DIM);
+				y += 11;
+			}
+			y += 8;
+			UiText.centered(g, talkHint + "  ·  " + mod.acceptKey.getKeyName() + " answers  ·  " + mod.declineKey.getKeyName() + " declines", cx, y, Theme.O_TEXT_FAINT);
+			return;
+		}
+
+		// The people in the call, as tiles.
+		java.util.List<PartyChat.Member> members = PartyChat.members();
+		java.util.List<Friends.Person> ringing = PartyChat.ringing();
+		int count = members.size() + ringing.size();
+		int gap = 6, tileH = 60;
+		int cols = Math.max(1, Math.min(4, (w + gap) / (64 + gap)));
+		int tileW = (w - gap * (cols - 1)) / cols;
+		int y = py + 52;
+		UUID me = Friends.me();
+		for (int i = 0; i < count; i++) {
+			int tx = x + (i % cols) * (tileW + gap), ty = y + (i / cols) * (tileH + gap);
+			if (i < members.size()) {
+				PartyChat.Member m = members.get(i);
+				boolean mine = m.uuid().equals(me);
+				boolean talking = PartyChat.talking(m);
+				String status = mine ? (voice.deafened ? "Deafened" : voice.muted ? "Muted" : talking ? "Talking" : "You")
+					: talking ? "Talking" : m.connected() ? "" : "Joining...";
+				int color = mine && (voice.muted || voice.deafened) ? 0xFFFF7A6B : Theme.O_TEXT_FAINT;
+				memberTile(g, m.uuid(), m.name(), status, color, talking, false, tx, ty, tileW, tileH);
+			} else {
+				Friends.Person p = ringing.get(i - members.size());
+				memberTile(g, p.uuid(), p.name(), "Ringing...", Theme.O_TEXT_FAINT, false, true, tx, ty, tileW, tileH);
+			}
+		}
+		y += ((count + cols - 1) / cols) * (tileH + gap) + 6;
+
+		// Controls, kept at the bottom of the panel.
+		int by = py + ph - 30;
+		int my2 = by - 26;
+		if (!voice.problem().isEmpty()) UiText.fit(g, voice.problem(), x, my2 - 14, w, 0xFFFF7A6B);
+		// Microphone meter: grey while you're quiet, green while you're heard.
+		UiText.text(g, "MIC", x, my2 + 1, Theme.O_TEXT_FAINT);
+		int meterX = x + 24, hintW = font.width(talkHint), meterW = w - 24 - hintW - 10;
+		Render2D.roundedRectBordered(g, meterX, my2, meterW, 8, 4, Theme.O_FIELD, Theme.O_FIELD_BORDER);
+		float level = voice.muted || voice.deafened ? 0 : voice.micLevel();
+		float shown = anims.getOrDefault("mic", 0f);
+		shown += (level - shown) * Math.min(1f, dt * 18f);
+		anims.put("mic", shown);
+		int fill = Math.round((meterW - 2) * shown);
+		if (fill > 3) Render2D.roundedRect(g, meterX + 1, my2 + 1, fill, 6, 3, voice.transmitting() ? TALKING : 0xFF5A6478);
+		UiText.text(g, talkHint, x + w - hintW, my2 + 1, Theme.O_TEXT_DIM);
+
+		int bx = x;
+		String mute = voice.muted ? "UNMUTE" : "MUTE";
+		int bw = font.width(mute) + 16;
+		pill(g, mx, my, mute, bx, by, bw, voice.muted ? Theme.DISABLED : Theme.CAT_HUD, null, () -> voice.muted = !voice.muted);
+		bx += bw + 6;
+		String deafen = voice.deafened ? "UNDEAFEN" : "DEAFEN";
+		bw = font.width(deafen) + 16;
+		pill(g, mx, my, deafen, bx, by, bw, voice.deafened ? Theme.DISABLED : Theme.CAT_HUD, null, () -> voice.deafened = !voice.deafened);
+		bw = font.width("LEAVE CALL") + 16;
+		pill(g, mx, my, "LEAVE CALL", x + w - bw, by, bw, Theme.DISABLED, null, () -> PartyChat.leave(done("You left the call")));
+	}
+
 	private void renderEmptyRight(GuiGraphics g) {
 		int cx = px + leftW + (pw - leftW) / 2, cy = py + ph / 2;
 		String[] lines = switch (tab) {
@@ -410,6 +595,7 @@ public final class FriendsScreen extends net.minecraft.client.gui.screens.Screen
 				: new String[]{"Pick a friend to chat,", "or join the server they're on."};
 			case REQUESTS -> new String[]{"Friend requests you got and sent.", "Requests reach players next time they play Orbit."};
 			case BLOCKED -> new String[]{"Blocked players can't send you", "requests or messages."};
+			case PARTY -> new String[]{""};
 		};
 		for (int i = 0; i < lines.length; i++) UiText.centered(g, lines[i], cx, cy - 10 + i * 12, Theme.O_TEXT_FAINT);
 	}

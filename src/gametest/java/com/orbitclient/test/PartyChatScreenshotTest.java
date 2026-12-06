@@ -1,0 +1,106 @@
+package com.orbitclient.test;
+
+import com.google.gson.JsonParser;
+import com.orbitclient.gui.FriendsScreen;
+import com.orbitclient.module.ModuleManager;
+import com.orbitclient.module.hud.PartyChatModule;
+import com.orbitclient.social.Friends;
+import com.orbitclient.social.PartyChat;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+
+import java.util.UUID;
+
+/**
+ * `gradlew runClientGameTest -PpartyShots`: screenshots of Party Chat (the Friends screen's PARTY tab, the CALL
+ * button and the in-game overlay) with controlled test data as the server would send it. No voice connects and
+ * nothing reaches a real server.
+ */
+@SuppressWarnings("UnstableApiUsage")
+public class PartyChatScreenshotTest implements FabricClientGameTest {
+	private static final UUID JEB = UUID.fromString("853c80ef-3c37-49fd-aa49-938b674adae6");
+	private static final UUID NOTCH = UUID.fromString("069a79f4-44e9-4726-a5be-fca90e38aaf5");
+	private static final UUID DINNERBONE = UUID.fromString("61699b2e-d327-4a01-9f1e-0ea8c3f06bc6");
+	private static final UUID GRUMM = UUID.fromString("0d7df8b4-5d6a-4c23-8a9c-ff9e1b6b4b8f");
+
+	@Override
+	public void runTest(ClientGameTestContext context) {
+		if (!Boolean.getBoolean("orbit.partyShots")) return;
+		context.getInput().resizeWindow(1600, 900);
+		context.waitTicks(30);
+		context.runOnClient(mc -> {
+			Friends.loadForTest(JsonParser.parseString("""
+				{"friends":[
+				  {"uuid":"%s","name":"jeb_","online":true,"server":"farms.minearcade.org"},
+				  {"uuid":"%s","name":"Notch","online":true,"server":"play.hypixel.net"},
+				  {"uuid":"%s","name":"Dinnerbone","online":true,"server":"launcher"},
+				  {"uuid":"%s","name":"Grumm","online":false,"server":""}],
+				 "incoming":[], "outgoing":[], "blocked":[], "messages":[], "lastMessage":0}
+				""".formatted(JEB, NOTCH, DINNERBONE, GRUMM)).getAsJsonObject());
+			PartyChat.loadForTest(state(mc, false, false));
+		});
+		// Not in a call yet.
+		context.setScreen(FriendsScreen::new);
+		context.runOnClient(mc -> openPartyTab(mc));
+		context.waitTicks(10);
+		context.takeScreenshot("party-01-not-in-call");
+
+		// jeb_ is calling.
+		context.runOnClient(mc -> PartyChat.loadForTest(state(mc, false, true)));
+		context.waitTicks(10);
+		context.takeScreenshot("party-02-incoming");
+
+		// In a group call: you, jeb_ (talking), Notch, and Dinnerbone ringing.
+		context.runOnClient(mc -> PartyChat.loadForTest(state(mc, true, false)));
+		context.waitTicks(10);
+		context.takeScreenshot("party-03-in-call");
+
+		// The chat header's call button.
+		context.setScreen(() -> new FriendsScreen(GRUMM));
+		context.waitTicks(10);
+		context.takeScreenshot("party-04-chat-offline-friend");
+		context.setScreen(() -> new FriendsScreen(DINNERBONE));
+		context.waitTicks(10);
+		context.takeScreenshot("party-05-chat-ringing");
+		context.setScreen(() -> null);
+
+		try (TestSingleplayerContext sp = context.worldBuilder().create()) {
+			sp.getClientWorld().waitForChunksRender();
+			context.runOnClient(mc -> ModuleManager.get(PartyChatModule.class).setEnabled(true));
+			context.waitTicks(10);
+			context.takeScreenshot("party-06-hud-call");
+			context.runOnClient(mc -> PartyChat.loadForTest(state(mc, true, true)));
+			context.waitTicks(10);
+			context.takeScreenshot("party-07-hud-call-and-incoming");
+		}
+	}
+
+	/** Shows the PARTY tab of the open Friends screen (it remembers the last tab, so set it through the field). */
+	private static void openPartyTab(net.minecraft.client.Minecraft mc) {
+		try {
+			var field = FriendsScreen.class.getDeclaredField("tab");
+			field.setAccessible(true);
+			for (Object constant : field.getType().getEnumConstants()) {
+				if (constant.toString().equals("PARTY")) field.set(mc.screen, constant);
+			}
+		} catch (ReflectiveOperationException e) {
+			throw new AssertionError(e);
+		}
+	}
+
+	/** A /party/poll reply: optionally in a call with jeb_ and Notch (Dinnerbone ringing), optionally Grumm calling. */
+	private static com.google.gson.JsonObject state(net.minecraft.client.Minecraft mc, boolean inCall, boolean incoming) {
+		String me = mc.getUser().getProfileId().toString();
+		String party = inCall ? """
+			{"id":"00000000000000aa","members":[
+			  {"uuid":"%s","name":"You","slot":1,"connected":true},
+			  {"uuid":"%s","name":"jeb_","slot":2,"connected":true},
+			  {"uuid":"%s","name":"Notch","slot":3,"connected":false}],
+			 "ringing":[{"uuid":"%s","name":"Dinnerbone"}]}""".formatted(me, JEB, NOTCH, DINNERBONE) : "null";
+		String invites = incoming ? """
+			[{"party":"00000000000000bb","from":{"uuid":"%s","name":"%s"},"members":2,"expiresIn":40000}]"""
+			.formatted(inCall ? GRUMM : JEB, inCall ? "Grumm" : "jeb_") : "[]";
+		return JsonParser.parseString("{\"party\":" + party + ",\"voice\":null,\"invites\":" + invites + "}").getAsJsonObject();
+	}
+}

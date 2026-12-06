@@ -42,6 +42,7 @@ public final class ModuleManager {
 		register(new KeystrokesModule());
 		register(new MemoryModule());
 		register(new PackDisplayModule());
+		register(new PartyChatModule());
 		register(new PlaytimeModule());
 		register(new PotionCounterModule());
 		register(new PotionEffectsModule());

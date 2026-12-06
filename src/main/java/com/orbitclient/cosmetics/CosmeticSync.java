@@ -222,6 +222,9 @@ public final class CosmeticSync {
 			tokenServer = server;
 			tokenUser = user;
 		}
+		// Development runs only (gradlew runClient -PorbitTestServer=...): a local test server and a controlled test token.
+		String testToken = net.fabricmc.loader.api.FabricLoader.getInstance().isDevelopmentEnvironment() ? System.getProperty("orbit.testToken") : null;
+		if (testToken != null && server.equals(testServer)) return new Session(testToken, user);
 		if (token == null && !signIn(server)) return null;
 		return new Session(token, user);
 	}

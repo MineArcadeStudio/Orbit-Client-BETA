@@ -69,11 +69,15 @@ public class OrbitClient implements ClientModInitializer {
 			}
 		});
 		//?}
+		if (net.fabricmc.loader.api.FabricLoader.getInstance().isDevelopmentEnvironment() && System.getProperty("orbit.testServer") != null) {
+			com.orbitclient.cosmetics.CosmeticSync.testServer = System.getProperty("orbit.testServer");
+		}
 		com.orbitclient.cosmetics.CosmeticSync.init();
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			com.orbitclient.cosmetics.CosmeticManager.tickTrails();
 			com.orbitclient.cosmetics.CosmeticSync.tick();
 			com.orbitclient.social.Friends.tick();
+			ModuleManager.get(com.orbitclient.module.hud.PartyChatModule.class).tickAlways();
 			com.orbitclient.cape.ClothCape.tickAll(client);
 		});
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {

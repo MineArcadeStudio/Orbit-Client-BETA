@@ -271,7 +271,7 @@ public final class Friends {
 		apply(account, poll);
 	}
 
-	private static void toast(String title, String text) {
+	static void toast(String title, String text) {
 		Minecraft mc = Minecraft.getInstance();
 		SystemToast.add(mc.getToastManager(), TOAST, Component.literal(title), Component.literal(text.length() > 80 ? text.substring(0, 79) + "…" : text));
 	}
@@ -333,17 +333,25 @@ public final class Friends {
 	// ---------------------------------------------------------------- HTTP
 
 	/** A refusal from the server, with its message (e.g. "No Minecraft player is called X"). */
-	private static final class ActionException extends IOException {
+	static final class ActionException extends IOException {
 		ActionException(String message) {
 			super(message);
 		}
 	}
 
-	private static JsonObject call(String server, String path, String body) throws Exception {
+	static JsonObject call(String server, String path, String body) throws Exception {
+		return call(server, server, path, body);
+	}
+
+	/**
+	 * A request to {@code target} signed in with the token for {@code server}, the cosmetics server. Party Chat's
+	 * own server takes the same sign-in and checks it with the cosmetics server.
+	 */
+	static JsonObject call(String server, String target, String path, String body) throws Exception {
 		for (int attempt = 0; attempt < 2; attempt++) {
 			String token = CosmeticSync.token(server);
 			if (token == null) throw new ActionException("Couldn't sign in to Orbit's friends server (offline account?)");
-			HttpResponse<String> r = HTTP.send(HttpRequest.newBuilder(URI.create(server + path)).timeout(Duration.ofSeconds(10))
+			HttpResponse<String> r = HTTP.send(HttpRequest.newBuilder(URI.create(target + path)).timeout(Duration.ofSeconds(10))
 				.header("Authorization", "Bearer " + token).header("Content-Type", "text/plain; charset=utf-8")
 				.POST(body == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8))
 				.build(), CosmeticSync.limited());

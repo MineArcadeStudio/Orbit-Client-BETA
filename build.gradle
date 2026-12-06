@@ -36,6 +36,16 @@ dependencies {
 	loomx.applyMojangMappings()
 	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
 	modImplementation "net.fabricmc.fabric-api:fabric-api:${fabricApiVersion}"
+	// Party Chat's voice codec: Opus in pure Java (BSD licence), bundled inside the mod jar.
+	include(implementation("io.github.jaredmdobson:concentus:1.0.2"))
+}
+
+// `gradlew :<version>:runClient -PorbitTestServer=http://127.0.0.1:18787 -PorbitTestToken=tokenA`: friends, cosmetics
+// and Party Chat against a local test server with a controlled test token (development runs only).
+if (project.hasProperty('orbitTestServer')) {
+	loom.runs.client.vmArg "-Dorbit.testServer=${project.orbitTestServer}"
+	if (project.hasProperty('orbitTestToken')) loom.runs.client.vmArg "-Dorbit.testToken=${project.orbitTestToken}"
+	if (project.hasProperty('orbitPartyServer')) loom.runs.client.vmArg "-Dorbit.partyServer=${project.orbitPartyServer}"
 }
 
 // `gradlew :<version>:runClient -PmixinAudit` starts the game, applies every mixin and quits (see MixinAudit).
@@ -144,6 +154,9 @@ tasks.register('exportCosmetics', JavaExec) {
 		['GLFW.GLFW_KEY_F5', 'com.mojang.blaze3d.platform.InputConstants.KEY_F5'],
 		['GLFW.GLFW_KEY_P', 'com.mojang.blaze3d.platform.InputConstants.KEY_P'],
 		['GLFW.GLFW_KEY_V', 'com.mojang.blaze3d.platform.InputConstants.KEY_V'],
+		['GLFW.GLFW_KEY_B', 'com.mojang.blaze3d.platform.InputConstants.KEY_B'],
+		['GLFW.GLFW_KEY_Y', 'com.mojang.blaze3d.platform.InputConstants.KEY_Y'],
+		['GLFW.GLFW_KEY_N', 'com.mojang.blaze3d.platform.InputConstants.KEY_N'],
 		['GLFW.GLFW_KEY_Z', 'com.mojang.blaze3d.platform.InputConstants.KEY_Z'],
 		['GLFW.GLFW_MOUSE_BUTTON_LEFT', 'com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT'],
 		['GLFW.GLFW_MOUSE_BUTTON_RIGHT', 'com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT'],
@@ -670,6 +683,13 @@ java {
 if (project.hasProperty('shotsOnly')) {
 	tasks.matching { it.name == 'runClientGameTest' }.configureEach {
 		it.jvmArgs '-Dorbit.shotsOnly=true'
+	}
+}
+
+// `gradlew runClientGameTest -PpartyShots` runs only PartyChatScreenshotTest: Party Chat's screens with test data.
+if (project.hasProperty('partyShots')) {
+	tasks.matching { it.name == 'runClientGameTest' }.configureEach {
+		it.jvmArgs '-Dorbit.partyShots=true'
 	}
 }
 

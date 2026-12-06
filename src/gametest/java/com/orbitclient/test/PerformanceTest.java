@@ -31,6 +31,7 @@ public class PerformanceTest implements FabricClientGameTest {
 
 	@Override
 	public void runTest(ClientGameTestContext context) {
+		if (Boolean.getBoolean("orbit.partyShots")) return;  // a Party Chat screenshots run (-PpartyShots)
 		if (!Boolean.getBoolean("orbit.perfTest")) return;
 		context.getInput().resizeWindow(1280, 720);
 		context.runOnClient(mc -> {

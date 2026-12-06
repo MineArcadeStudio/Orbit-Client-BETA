@@ -5,6 +5,21 @@ onto the GitHub release page (and the Discord announcement), so write it for pla
 will notice, then what was fixed, with the Minecraft versions it affects. A release without a
 section here does not build.
 
+## v1.1.12-beta.1
+
+**Beta: Party Chat, voice calls with your Orbit friends on any server.**
+
+This is a beta build for testers. Turn on Settings > Beta & help > Be a beta tester in Orbit Launcher
+to get it. If something goes wrong, use Get logs there and send the zip in your report.
+
+- Call a friend from the Friends screen (or from Orbit Launcher) and talk wherever you both are, even on
+  different servers or in singleplayer. Up to 8 people in a call; invite more from the call.
+- The Party Chat HUD shows who's in the call and who's talking. Push to Talk is on B, answer an incoming
+  call with Y and decline it with N (change them in the Party Chat mod's settings).
+- Voice is encrypted between you and Party Chat's relay, and blocked players can't call you or join your
+  call.
+- Windows only for now. Minecraft 1.15 to 26.3.
+
 ## v1.1.11
 
 **New Minecraft-style icons, tidier menus, and your advent calendar cosmetics where you can find them.**

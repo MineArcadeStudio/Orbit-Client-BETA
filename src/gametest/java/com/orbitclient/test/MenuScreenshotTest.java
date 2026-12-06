@@ -58,6 +58,7 @@ public class MenuScreenshotTest implements FabricClientGameTest {
 
 	@Override
 	public void runTest(ClientGameTestContext context) {
+		if (Boolean.getBoolean("orbit.partyShots")) return;  // a Party Chat screenshots run (-PpartyShots)
 		if (Boolean.getBoolean("orbit.perfTest")) return;  // a PerformanceTest run
 		context.getInput().resizeWindow(1600, 900);
 		context.waitTicks(40);
