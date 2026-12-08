@@ -19,7 +19,7 @@ final class Modifiers {
 	}
 
 	private static boolean down(long window, int key) {
-		return GLFW.glfwGetKey(window, key) == GLFW.GLFW_PRESS;
+		return GLFW.glfwGetKey(window, key) != GLFW.GLFW_RELEASE;  // a held key can read REPEAT (see InputUtil.isKeyDown)
 	}
 }
 *///?}

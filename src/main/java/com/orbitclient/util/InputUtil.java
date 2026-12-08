@@ -10,8 +10,12 @@ public final class InputUtil {
 	private InputUtil() {
 	}
 
+	/**
+	 * Anything but RELEASE: mods that answer glfwGetKey from the key events (Ixeris, in Fabulously Optimized) read a
+	 * held key as REPEAT once it starts repeating, so checking for PRESS let go of held keys (freelook) after a moment.
+	 */
 	public static boolean isKeyDown(int key) {
-		return GLFW.glfwGetKey(Minecraft.getInstance().getWindow().handle(), key) == GLFW.GLFW_PRESS;
+		return GLFW.glfwGetKey(Minecraft.getInstance().getWindow().handle(), key) != GLFW.GLFW_RELEASE;
 	}
 
 	public static boolean isMouseDown(int button) {

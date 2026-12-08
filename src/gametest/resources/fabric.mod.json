@@ -5,7 +5,7 @@
 	"name": "Orbit Client Tests",
 	"environment": "client",
 	"entrypoints": {
-		"fabric-client-gametest": ["com.orbitclient.test.SessionSwitchTest", "com.orbitclient.test.GlintColorizerTest", "com.orbitclient.test.MenuScreenshotTest", "com.orbitclient.test.CapeMotionTest", "com.orbitclient.test.PerformanceTest", "com.orbitclient.test.PartyChatScreenshotTest"]
+		"fabric-client-gametest": ["com.orbitclient.test.SessionSwitchTest", "com.orbitclient.test.GlintColorizerTest", "com.orbitclient.test.MenuScreenshotTest", "com.orbitclient.test.CapeMotionTest", "com.orbitclient.test.PerformanceTest", "com.orbitclient.test.PartyChatScreenshotTest", "com.orbitclient.test.FreelookTest"]
 	},
 	"depends": {
 		"orbitclient": "*"

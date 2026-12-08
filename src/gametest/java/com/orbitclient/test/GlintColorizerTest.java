@@ -21,6 +21,8 @@ public class GlintColorizerTest implements FabricClientGameTest {
 	public void runTest(ClientGameTestContext context) {
 		if (Boolean.getBoolean("orbit.partyShots")) return;  // a Party Chat screenshots run (-PpartyShots)
 		if (Boolean.getBoolean("orbit.perfTest")) return;  // a PerformanceTest run
+		if (Boolean.getBoolean("orbit.freelookTest")) return;  // a FreelookTest run (-PfreelookTest)
+		if (Boolean.getBoolean("orbit.accountTest")) return;  // a SessionSwitchTest-only run (-PaccountTest)
 		if (Boolean.getBoolean("orbit.shotsOnly")) return;  // a screenshots-only run (-PshotsOnly)
 		try (TestSingleplayerContext sp = context.worldBuilder().create()) {
 			sp.getClientWorld().waitForChunksRender();

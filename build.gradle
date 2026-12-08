@@ -200,7 +200,23 @@ tasks.register('exportCosmetics', JavaExec) {
 		['RenderTypes.entityCutoutNoCull(', 'RenderTypes.entityCutout('],
 	])
 	// 26.2 split the in-game GUI into Gui (screens, chat) and Hud.
+	// The game tests on 26.1 (fabric gametest 5): the world context is getClientLevel, and chat takes client lines
+	// through addClientSystemMessage.
+	oneWay(v.matches('>=26.1 <26.2'), [
+		['sp.getClientWorld()', 'sp.getClientLevel()'],
+		['mc.gui.getChat().addMessage(', 'mc.gui.getChat().addClientSystemMessage('],
+	])
 	oneWay(v.matches('>=26.2'), [
+		// The game tests (fabric gametest 6, from 26.2): the world context is the connection, the HUD is hidden
+		// through a toggle, and chat takes client lines through addClientSystemMessage. Both spellings: the
+		// every-26.x renames may already have run.
+		['sp.getClientWorld()', 'sp.getConnection()'],
+		['mc.options.hideGui = true', '{ if (!mc.gui.hud.isHidden()) mc.gui.hud.toggle(); }'],
+		['mc.options.hideGui = false', '{ if (mc.gui.hud.isHidden()) mc.gui.hud.toggle(); }'],
+		['mc.gui.hud.isHidden() = true', '{ if (!mc.gui.hud.isHidden()) mc.gui.hud.toggle(); }'],
+		['mc.gui.hud.isHidden() = false', '{ if (mc.gui.hud.isHidden()) mc.gui.hud.toggle(); }'],
+		['mc.gui.getChat().addMessage(', 'mc.gui.hud.getChat().addClientSystemMessage('],
+		['mc.gui.hud.getChat().addMessage(', 'mc.gui.hud.getChat().addClientSystemMessage('],
 		['mc.gui.getTabList()', 'mc.gui.hud.getTabList()'],
 		['mc.gui.setOverlayMessage(', 'mc.gui.hud.setOverlayMessage('],
 		['mc.gui.getChat().getLinesPerPage()', '10'],
@@ -226,18 +242,12 @@ tasks.register('exportCosmetics', JavaExec) {
 	])
 	// 26.3 moved the render API to com.mojang.renderpearl and renamed key input.
 	oneWay(v.matches('>=26.3'), [
-		// The game tests: the test API's world context was renamed, the HUD is hidden through a toggle, and
-		// the chat box moved onto the HUD.
-		['sp.getClientWorld()', 'sp.getConnection()'],
-		['mc.options.hideGui = true', '{ if (!mc.gui.hud.isHidden()) mc.gui.hud.toggle(); }'],
-		['mc.options.hideGui = false', '{ if (mc.gui.hud.isHidden()) mc.gui.hud.toggle(); }'],
-		['mc.gui.getChat().addMessage(', 'mc.gui.hud.getChat().addClientSystemMessage('],
 		['(com.orbitclient.mixin.ChatComponentAccessor) mc.gui.getChat()', '(com.orbitclient.mixin.ChatComponentAccessor) mc.gui.hud.getChat()'],
 		['com.mojang.blaze3d.textures.AddressMode', 'com.mojang.renderpearl.api.textures.AddressMode'],
 		['com.mojang.blaze3d.textures.FilterMode', 'com.mojang.renderpearl.api.textures.FilterMode'],
 		['com.mojang.blaze3d.pipeline.RenderPipeline', 'com.mojang.renderpearl.api.pipeline.RenderPipeline'],
 		['InputConstants.Type.KEYSYM', 'InputConstants.Type.KEYBOARD'],
-		['return GLFW.glfwGetKey(Minecraft.getInstance().getWindow().handle(), key) == GLFW.GLFW_PRESS;', 'return com.mojang.blaze3d.platform.InputConstants.isKeyDown(key);'],
+		['return GLFW.glfwGetKey(Minecraft.getInstance().getWindow().handle(), key) != GLFW.GLFW_RELEASE;', 'return com.mojang.blaze3d.platform.InputConstants.isKeyDown(key);'],
 		['Lcom/mojang/blaze3d/pipeline/RenderPipeline;', 'Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;'],
 		['GameRenderer;renderLevel(Lnet/minecraft/client/DeltaTracker;)V', 'GameRenderer;renderLevel()V'],
 		['com.mojang.authlib.yggdrasil.ProfileResult', 'com.mojang.authlib.services.ProfileResult'],
@@ -637,7 +647,7 @@ tasks.register('exportCosmetics', JavaExec) {
 	])
 	oneWay(unobfuscated && v.matches('<26.3'), [
 		['new OptionsScreen(this, minecraft.options)', 'new OptionsScreen(this, minecraft.options, false)'],
-		['return GLFW.glfwGetKey(Minecraft.getInstance().getWindow().handle(), key) == GLFW.GLFW_PRESS;', 'return com.mojang.blaze3d.platform.InputConstants.isKeyDown(Minecraft.getInstance().getWindow(), key);'],
+		['return GLFW.glfwGetKey(Minecraft.getInstance().getWindow().handle(), key) != GLFW.GLFW_RELEASE;', 'return org.lwjgl.glfw.GLFW.glfwGetKey(Minecraft.getInstance().getWindow().handle(), key) != org.lwjgl.glfw.GLFW.GLFW_RELEASE;'],
 	])
 }
 
@@ -690,6 +700,20 @@ if (project.hasProperty('shotsOnly')) {
 if (project.hasProperty('partyShots')) {
 	tasks.matching { it.name == 'runClientGameTest' }.configureEach {
 		it.jvmArgs '-Dorbit.partyShots=true'
+	}
+}
+
+// `gradlew runClientGameTest -PaccountTest` runs only SessionSwitchTest: switching accounts from the menus.
+if (project.hasProperty('accountTest')) {
+	tasks.matching { it.name == 'runClientGameTest' }.configureEach {
+		it.jvmArgs '-Dorbit.accountTest=true'
+	}
+}
+
+// `gradlew runClientGameTest -PfreelookTest` runs only FreelookTest: freelook turns the camera, not the player.
+if (project.hasProperty('freelookTest')) {
+	tasks.matching { it.name == 'runClientGameTest' }.configureEach {
+		it.jvmArgs '-Dorbit.freelookTest=true'
 	}
 }
 

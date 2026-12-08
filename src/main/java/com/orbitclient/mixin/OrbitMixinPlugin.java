@@ -85,8 +85,8 @@ public class OrbitMixinPlugin implements IMixinConfigPlugin {
 		/*// Menu Blur uses vanilla's menu blur, which is new in 1.20.5.
 		if (mixinClassName.endsWith(".AbstractContainerScreenMixin")) return false;
 		*///?}
-		//? if >=26.2 || <1.20.3 {
-		/*// Only SessionSwap uses it, which is only in 1.20.3 to 26.1.
+		//? if <1.20.3 {
+		/*// Only SessionSwap uses it, which is only from 1.20.3.
 		if (mixinClassName.endsWith(".MinecraftAccountAccessor")) return false;
 		*///?}
 		return true;

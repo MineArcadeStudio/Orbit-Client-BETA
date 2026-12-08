@@ -60,6 +60,8 @@ public class MenuScreenshotTest implements FabricClientGameTest {
 	public void runTest(ClientGameTestContext context) {
 		if (Boolean.getBoolean("orbit.partyShots")) return;  // a Party Chat screenshots run (-PpartyShots)
 		if (Boolean.getBoolean("orbit.perfTest")) return;  // a PerformanceTest run
+		if (Boolean.getBoolean("orbit.freelookTest")) return;  // a FreelookTest run (-PfreelookTest)
+		if (Boolean.getBoolean("orbit.accountTest")) return;  // a SessionSwitchTest-only run (-PaccountTest)
 		context.getInput().resizeWindow(1600, 900);
 		context.waitTicks(40);
 		context.takeScreenshot("orbit-00-home");

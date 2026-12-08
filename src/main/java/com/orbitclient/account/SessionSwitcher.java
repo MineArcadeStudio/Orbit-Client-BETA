@@ -10,10 +10,10 @@ public final class SessionSwitcher {
 
 	/** Completes on the main thread once the game uses the new account. The token must be a valid Minecraft access token. */
 	public static CompletableFuture<Void> switchTo(String name, UUID uuid, String accessToken) {
-		//? if >=1.20.3 <26.2 {
+		//? if >=1.20.3 {
 		return SessionSwap.switchTo(name, uuid, accessToken);
 		//?} else {
-		/*// Not ported to 26.2's friends service in the signed-in session, nor to authlib before 6 (1.20.2 and older).
+		/*// Not ported to authlib before 6 (1.20.2 and older).
 		return CompletableFuture.failedFuture(new IllegalStateException("Switch accounts in Orbit Launcher on this Minecraft version"));
 		*///?}
 	}

@@ -5,6 +5,15 @@ onto the GitHub release page (and the Discord announcement), so write it for pla
 will notice, then what was fixed, with the Minecraft versions it affects. A release without a
 section here does not build.
 
+## v1.1.12-beta.3
+
+**Beta: account switching and freelook fixed on Minecraft 26.x.**
+
+- Fixed: switching accounts from the title screen didn't work on Minecraft 26.1 to 26.3. On 26.2 and
+  26.3 your Minecraft friends list moves to the new account too.
+- Fixed: freelook let go after a moment while you held its key, with mods such as Ixeris (part of
+  Fabulously Optimized). The same fix applies to every Orbit key you hold down. Minecraft 1.15 to 26.3.
+
 ## v1.1.12-beta.2
 
 **Beta: move a call from Orbit Launcher into the game, a ringtone, and GIFs in chat.**

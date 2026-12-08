@@ -21,6 +21,8 @@ public class CapeMotionTest implements FabricClientGameTest {
 	public void runTest(ClientGameTestContext context) {
 		if (Boolean.getBoolean("orbit.partyShots")) return;  // a Party Chat screenshots run (-PpartyShots)
 		if (Boolean.getBoolean("orbit.perfTest")) return;  // a PerformanceTest run
+		if (Boolean.getBoolean("orbit.freelookTest")) return;  // a FreelookTest run (-PfreelookTest)
+		if (Boolean.getBoolean("orbit.accountTest")) return;  // a SessionSwitchTest-only run (-PaccountTest)
 		if (Boolean.getBoolean("orbit.shotsOnly")) return;  // a screenshots-only run (-PshotsOnly)
 		net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.START_CLIENT_TICK.register(mc -> {
 			if (sideView && mc.player != null) mc.player.setYBodyRot(90);

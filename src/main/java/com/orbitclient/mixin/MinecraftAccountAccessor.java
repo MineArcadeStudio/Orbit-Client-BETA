@@ -2,6 +2,9 @@ package com.orbitclient.mixin;
 
 //? if >=1.18
 import com.mojang.authlib.minecraft.UserApiService;
+//? if >=26.3 {
+/*import com.mojang.authlib.services.ProfileResult;
+*///?} else
 import com.mojang.authlib.yggdrasil.ProfileResult;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.User;
@@ -62,6 +65,16 @@ public interface MinecraftAccountAccessor {
 	@Accessor("playerSocialManager")
 	void orbit$setPlayerSocialManager(PlayerSocialManager manager);
 	//?}
+
+	//? if >=26.2 {
+	/*// Mojang's friends list, polled for the signed-in account (26.2).
+	@Accessor("remoteFriendListUpdateHandler")
+	net.minecraft.client.gui.screens.social.RemoteFriendListUpdateHandler orbit$getRemoteFriendListUpdateHandler();
+
+	@Mutable
+	@Accessor("remoteFriendListUpdateHandler")
+	void orbit$setRemoteFriendListUpdateHandler(net.minecraft.client.gui.screens.social.RemoteFriendListUpdateHandler handler);
+	*///?}
 
 	//? if >=1.19.3 {
 	@Mutable
