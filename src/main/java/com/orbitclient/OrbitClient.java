@@ -77,6 +77,7 @@ public class OrbitClient implements ClientModInitializer {
 			com.orbitclient.cosmetics.CosmeticManager.tickTrails();
 			com.orbitclient.cosmetics.CosmeticSync.tick();
 			com.orbitclient.social.Friends.tick();
+			com.orbitclient.social.Whereabouts.tick(client);
 			ModuleManager.get(com.orbitclient.module.hud.PartyChatModule.class).tickAlways();
 			com.orbitclient.cape.ClothCape.tickAll(client);
 		});

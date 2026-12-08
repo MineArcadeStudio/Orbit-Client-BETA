@@ -5,6 +5,13 @@ onto the GitHub release page (and the Discord announcement), so write it for pla
 will notice, then what was fixed, with the Minecraft versions it affects. A release without a
 section here does not build.
 
+## v1.1.12-beta.5
+
+**Beta: your Discord status follows you.**
+
+- Orbit Launcher's Discord status now shows where you are (a server, singleplayer, Realms or the menus)
+  and updates when you leave a server. Needs Orbit Launcher 0.6.11-beta.6. Minecraft 1.15 to 26.3.
+
 ## v1.1.12-beta.4
 
 **Beta: pick your microphone and speakers for Party Chat, and noise suppression.**
