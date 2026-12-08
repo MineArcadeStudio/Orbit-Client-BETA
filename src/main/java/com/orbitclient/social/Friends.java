@@ -41,20 +41,36 @@ public final class Friends {
 	}
 
 	public record Friend(UUID uuid, String name, boolean online, String server) {
-		/** "Online", "Playing on X", "In singleplayer", "In Orbit Launcher" or "Offline". */
+		/**
+		 * "Online", "Playing on X" (a well-known public server), "Playing on a server" (any other: its address
+		 * isn't shown), "In singleplayer", "In Orbit Launcher" or "Offline".
+		 */
 		public String status() {
 			if (!online) return "Offline";
 			return switch (server) {
 				case "" -> "Online";
 				case "singleplayer" -> "In singleplayer";
 				case "launcher" -> "In Orbit Launcher";
-				default -> "Playing on " + server;
+				default -> {
+					String shown = PublicServers.shown(server);
+					yield shown != null ? "Playing on " + shown : "Playing on a server";
+				}
 			};
 		}
 
-		/** A server address their friends can join (not singleplayer, menus or the launcher). */
-		public boolean joinable() {
+		/** On a server of any kind (not singleplayer, menus or the launcher). */
+		public boolean onServer() {
 			return online && !server.isEmpty() && !server.equals("singleplayer") && !server.equals("launcher");
+		}
+
+		/** On a well-known public server: friends can join it straight away. */
+		public boolean joinable() {
+			return onServer() && PublicServers.shown(server) != null;
+		}
+
+		/** On another server: friends ask to join (JoinRequests) instead. */
+		public boolean askable() {
+			return onServer() && !joinable();
 		}
 	}
 
@@ -197,8 +213,9 @@ public final class Friends {
 		if (mc.getSingleplayerServer() != null) return "singleplayer";
 		ServerData data = mc.getCurrentServer();
 		if (data == null || data.isRealm() || mc.level == null) return "";
+		// Only a well-known public server's address goes to friends; any other is just "a server" (they ask to join).
 		String ip = data.ip.trim();
-		return ip.matches("[A-Za-z0-9._:\\-]{1,100}") ? ip : "";
+		return PublicServers.shown(ip) != null && ip.matches("[A-Za-z0-9._:\\-]{1,100}") ? ip : "server";
 	}
 
 	private static void apply(UUID me, JsonObject r) {
@@ -246,7 +263,13 @@ public final class Friends {
 			if (chat.size() > CHAT_HISTORY) chat.removeFirst();
 			if (!from.equals(me) && loaded && !other.equals(openChat)) {
 				UNREAD.merge(other, 1, Integer::sum);
-				if (notify) toast(names.getOrDefault(other, "A friend"), str(o, "text").replaceAll("\\[gif:[A-Za-z0-9]{1,40}\\]", "GIF").trim());
+				String text = str(o, "text"), join = JoinRequests.describe(text, false);
+				if (JoinRequests.isAsk(text)) {
+					// Shown even with chat notifications off: they're waiting for an answer.
+					if (loaded) toast(names.getOrDefault(other, "A friend") + " wants to join you", "Open Friends in the Orbit menu to let them in");
+				} else if (notify) {
+					toast(names.getOrDefault(other, "A friend"), join != null ? join : text.replaceAll("\\[gif:[A-Za-z0-9]{1,40}\\]", "GIF").trim());
+				}
 			}
 		}
 

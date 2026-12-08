@@ -1,6 +1,7 @@
 package com.orbitclient.gui;
 
 import com.orbitclient.social.Friends;
+import com.orbitclient.social.JoinRequests;
 import com.orbitclient.social.PartyChat;
 import com.orbitclient.util.Anim;
 import com.orbitclient.util.Icons;
@@ -385,7 +386,16 @@ public final class FriendsScreen extends net.minecraft.client.gui.screens.Screen
 		if (f.joinable()) {
 			bw = font.width("JOIN") + 16;
 			bx -= bw + 4;
-			pill(g, mx, my, "JOIN", bx, py + 14, bw, Theme.CAT_HUD, minecraft.level != null ? "join" + f.uuid() : null, () -> join(f));
+			pill(g, mx, my, "JOIN", bx, py + 14, bw, Theme.CAT_HUD, minecraft.level != null ? "join" + f.uuid() : null, () -> join(f.name(), f.server()));
+		} else if (f.askable()) {
+			// A server whose address isn't shown: ask them, and they send it to you if they say yes.
+			boolean waiting = JoinRequests.waiting(f.uuid());
+			String label = waiting ? "ASKED" : "ASK TO JOIN";
+			bw = font.width(label) + 16;
+			bx -= bw + 4;
+			pill(g, mx, my, label, bx, py + 14, bw, waiting ? Theme.O_TEXT_DIM : Theme.CAT_HUD, null, () -> {
+				if (!waiting) JoinRequests.ask(f.uuid(), done("Asked " + shown + " to let you join"));
+			});
 		}
 		// Name and status in what's left of the header.
 		Heads.draw(g, f.uuid(), f.name(), x, py + 12, 20, Render2D.a(0xFFFFFFFF));
@@ -397,6 +407,30 @@ public final class FriendsScreen extends net.minecraft.client.gui.screens.Screen
 		// Messages, newest at the bottom, scrolled up with the wheel.
 		List<Friends.Message> messages = Friends.chat(f.uuid());
 		UUID me = Friends.me();
+
+		// Ask to join: their question, or their yes, in a bar over the message box.
+		String invite = JoinRequests.invite(f.uuid());
+		boolean asked = invite == null && JoinRequests.asked(f.uuid());
+		int chatBottom = this.chatBottom - (invite != null || asked ? 26 : 0);
+		if (invite != null || asked) {
+			int by = this.chatBottom - 22;
+			Render2D.roundedRectBordered(g, x, by, w, 20, 6, 0xFF1B2233, Theme.CAT_HUD);
+			int ax = x + w - 6;
+			if (invite != null) {
+				int jw = font.width("JOIN") + 16;
+				ax -= jw;
+				pill(g, mx, my, "JOIN", ax, by + 3, jw, Theme.CAT_HUD, minecraft.level != null ? "joininvite" + f.uuid() : null, () -> join(f.name(), invite));
+			} else {
+				int nw = font.width("NOT NOW") + 12;
+				ax -= nw;
+				pill(g, mx, my, "NOT NOW", ax, by + 3, nw, Theme.O_TEXT_DIM, null, () -> JoinRequests.decline(f.uuid(), done("Told " + shown + " not right now")));
+				int lw = font.width("LET IN") + 16;
+				ax -= lw + 4;
+				pill(g, mx, my, "LET IN", ax, by + 3, lw, Theme.ON, null, () -> JoinRequests.accept(f.uuid(), done("Sent " + shown + " your server")));
+			}
+			String says = invite != null ? shown + " said yes: join their server" : shown + " wants to join you";
+			UiText.fit(g, says, x + 8, by + 6, ax - 8 - (x + 8), 0xFFFFFFFF);
+		}
 		int bubbleMax = Math.round(w * 0.72f);
 		g.enableScissor(x - 2, chatTop, x + w + 2, chatBottom);
 		int y = chatBottom - 4 + Math.round(chatScroll);
@@ -409,8 +443,10 @@ public final class FriendsScreen extends net.minecraft.client.gui.screens.Screen
 			Friends.Message m = messages.get(i);
 			boolean mine = m.from().equals(me);
 			// A GIF from Orbit Launcher's picker shows as a moving picture under the text.
-			String gifId = ChatGifs.firstId(m.text());
-			String text = gifId == null ? m.text() : ChatGifs.textWithout(m.text());
+			// Ask to join's messages read as what they mean (the address in a yes is never shown).
+			String joinText = JoinRequests.describe(m.text(), mine);
+			String gifId = joinText != null ? null : ChatGifs.firstId(m.text());
+			String text = joinText != null ? joinText : gifId == null ? m.text() : ChatGifs.textWithout(m.text());
 			ChatGifs.Gif gif = gifId == null ? null : ChatGifs.get(gifId);
 			int gifW = 0, gifH = 0;
 			if (gifId != null) {
@@ -678,14 +714,13 @@ public final class FriendsScreen extends net.minecraft.client.gui.screens.Screen
 	}
 
 	/** Joins the server a friend is on (leaving the current world or server first). */
-	private void join(Friends.Friend f) {
-		String address = f.server();
+	private void join(String name, String address) {
 		//? if >=1.21.9 {
-		if (minecraft.level != null) minecraft.disconnectFromWorld(Component.literal("Joining " + f.name()));
+		if (minecraft.level != null) minecraft.disconnectFromWorld(Component.literal("Joining " + name));
 		//?} else
-		/*if (minecraft.level != null) minecraft.disconnect(new net.minecraft.client.gui.screens.GenericMessageScreen(Component.literal("Joining " + f.name())), false);*/
+		/*if (minecraft.level != null) minecraft.disconnect(new net.minecraft.client.gui.screens.GenericMessageScreen(Component.literal("Joining " + name)), false);*/
 		ConnectScreen.startConnecting(new TitleScreen(), minecraft, ServerAddress.parseString(address),
-			new ServerData(f.name() + "'s server", address, ServerData.Type.OTHER), false, null);
+			new ServerData(name + "'s server", address, ServerData.Type.OTHER), false, null);
 	}
 
 	// ================================================================ input

@@ -84,15 +84,17 @@ public class MenuScreenshotTest implements FabricClientGameTest {
 			com.orbitclient.social.Friends.loadForTest(com.google.gson.JsonParser.parseString("""
 				{"friends":[
 				  {"uuid":"%s","name":"jeb_","online":true,"server":"farms.minearcade.org"},
-				  {"uuid":"%s","name":"Notch","online":true,"server":"singleplayer"},
+				  {"uuid":"%s","name":"Notch","online":true,"server":"server"},
+				  {"uuid":"b876ec32-e396-476b-a115-8438d83c67d4","name":"Technoblade","online":true,"server":"singleplayer"},
 				  {"uuid":"61699b2e-d327-4a01-9f1e-0ea8c3f06bc6","name":"Dinnerbone","online":false,"server":""}],
 				 "incoming":[{"uuid":"0d7df8b4-5d6a-4c23-8a9c-ff9e1b6b4b8f","name":"Grumm"}],
 				 "outgoing":[], "blocked":[],
 				 "messages":[
 				  {"id":1,"from":"%s","to":"%s","text":"you on the farms server?","time":%d},
-				  {"id":2,"from":"%s","to":"%s","text":"yeah, come join! bring a few stacks of bonemeal, the wheat farm is almost done","time":%d}],
-				 "lastMessage":2}
-				""".formatted(alex, steve, me, alex, now - 120000, alex, me, now - 60000)).getAsJsonObject());
+				  {"id":2,"from":"%s","to":"%s","text":"yeah, come join! bring a few stacks of bonemeal, the wheat farm is almost done","time":%d},
+				  {"id":3,"from":"%s","to":"%s","text":"[join-ask]","time":%d}],
+				 "lastMessage":3}
+				""".formatted(alex, steve, me, alex, now - 120000, alex, me, now - 60000, steve, me, now - 30000)).getAsJsonObject());
 		});
 		context.setScreen(com.orbitclient.gui.OrbitHomeScreen::new);
 		context.waitTicks(15);
@@ -103,6 +105,10 @@ public class MenuScreenshotTest implements FabricClientGameTest {
 		context.setScreen(() -> new com.orbitclient.gui.FriendsScreen(alex));
 		context.waitTicks(10);
 		context.takeScreenshot("orbit-00-friends-chat");
+		// Notch is on a server that isn't shown: Ask to join, and their ask waits with Let in / Not now.
+		context.setScreen(() -> new com.orbitclient.gui.FriendsScreen(steve));
+		context.waitTicks(10);
+		context.takeScreenshot("orbit-00-friends-ask-to-join");
 		context.setScreen(() -> null);
 		context.waitTicks(5);
 		// Closing a screen outside a world comes back to the Orbit home screen, not the vanilla one.

@@ -7,8 +7,14 @@ section here does not build.
 
 ## v1.1.12-beta.5
 
-**Beta: your Discord status follows you.**
+**Beta: Ask to join, and your server stays private.**
 
+- **Friends only see well-known public servers.** On Hypixel, CubeCraft, Wynncraft and other big public
+  servers your friends see "Playing on hypixel.net" and can Join. Any other server now shows as "Playing on
+  a server", and its address is never sent to friends.
+- **Ask to join.** For a friend on a server that isn't shown, Friends has ASK TO JOIN instead of JOIN. They
+  get a notification and pick LET IN or NOT NOW in your chat; if they let you in, a JOIN button appears for
+  15 minutes. The address goes only to you and isn't shown. Works with Orbit Launcher 0.6.11-beta.6.
 - Orbit Launcher's Discord status now shows where you are (a server, singleplayer, Realms or the menus)
   and updates when you leave a server. Needs Orbit Launcher 0.6.11-beta.6. Minecraft 1.15 to 26.3.
 

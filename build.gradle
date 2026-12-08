@@ -407,8 +407,8 @@ tasks.register('exportCosmetics', JavaExec) {
 		['(stack, context, flag, lines) ->', '(stack, flag, lines) ->'],
 		['track("Wind Charges", false, Items.WIND_CHARGE);', '// Wind charges are new in 1.20.5'],
 		['renderPanorama(g, delta);', 'com.orbitclient.compat.Panorama.render(g, delta);'],
-		['minecraft.disconnect(new net.minecraft.client.gui.screens.GenericMessageScreen(Component.literal("Joining " + f.name())), false);',
-			'minecraft.disconnect(new net.minecraft.client.gui.screens.GenericDirtMessageScreen(Component.literal("Joining " + f.name())));'],
+		['minecraft.disconnect(new net.minecraft.client.gui.screens.GenericMessageScreen(Component.literal("Joining " + name)), false);',
+			'minecraft.disconnect(new net.minecraft.client.gui.screens.GenericDirtMessageScreen(Component.literal("Joining " + name)));'],
 		['ServerData.Type.OTHER), false, null);', 'ServerData.Type.OTHER), false);'],
 		['mc.level.getLevelData().getSpawnPos()', 'new BlockPos(mc.level.getLevelData().getXSpawn(), mc.level.getLevelData().getYSpawn(), mc.level.getLevelData().getZSpawn())'],
 		['(y1 + y2) / 2f, scale,', '(y1 + y2) / 2f, Math.round(scale),'],
@@ -442,8 +442,8 @@ tasks.register('exportCosmetics', JavaExec) {
 		['mc.debugEntries.isOverlayVisible()', 'mc.options.renderDebug'],
 		['address, ServerData.Type.OTHER), false, null);', 'address, false), false);'],
 		['data.isRealm()', 'false'],
-		['minecraft.disconnect(new net.minecraft.client.gui.screens.GenericMessageScreen(Component.literal("Joining " + f.name())), false);',
-			'minecraft.clearLevel(new net.minecraft.client.gui.screens.GenericDirtMessageScreen(Component.literal("Joining " + f.name())));'],
+		['minecraft.disconnect(new net.minecraft.client.gui.screens.GenericMessageScreen(Component.literal("Joining " + name)), false);',
+			'minecraft.clearLevel(new net.minecraft.client.gui.screens.GenericDirtMessageScreen(Component.literal("Joining " + name)));'],
 		// The entity is placed by its feet, without a translation (one line each: some sources have CRLF line ends).
 		['(x1 + x2) / 2f, (y1 + y2) / 2f, scale,', '(x1 + x2) / 2, Math.round((y1 + y2) / 2f + scale * (player.getBbHeight() / 2f + 0.16f)), Math.round(scale),'],
 		['new Vector3f(0, player.getBbHeight() / 2f + 0.16f, 0), pose, camera, player);', 'pose, camera, player);'],
@@ -525,8 +525,8 @@ tasks.register('exportCosmetics', JavaExec) {
 		['mc.getResourceManager().getResource(', 'com.orbitclient.compat.Resources.find(mc.getResourceManager(), '],
 		['Minecraft.getInstance().getResourceManager().getResource(', 'com.orbitclient.compat.Resources.find(Minecraft.getInstance().getResourceManager(), '],
 		['setIcon(Items.RECOVERY_COMPASS);', 'setIcon(Items.CLOCK);'],
-		['minecraft.disconnect(new net.minecraft.client.gui.screens.GenericMessageScreen(Component.literal("Joining " + f.name())), false);',
-			'minecraft.clearLevel(new net.minecraft.client.gui.screens.GenericDirtMessageScreen(new net.minecraft.network.chat.TextComponent("Joining " + f.name())));'],
+		['minecraft.disconnect(new net.minecraft.client.gui.screens.GenericMessageScreen(Component.literal("Joining " + name)), false);',
+			'minecraft.clearLevel(new net.minecraft.client.gui.screens.GenericDirtMessageScreen(new net.minecraft.network.chat.TextComponent("Joining " + name)));'],
 	])
 	// Before 1.18.2: no registry Holder, and no periodic-notification toast id.
 	oneWay(v.matches('<1.18.2'), [
