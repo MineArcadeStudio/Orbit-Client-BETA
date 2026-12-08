@@ -5,6 +5,15 @@ onto the GitHub release page (and the Discord announcement), so write it for pla
 will notice, then what was fixed, with the Minecraft versions it affects. A release without a
 section here does not build.
 
+## v1.1.12-beta.6
+
+**Beta: much stronger noise suppression in Party Chat.**
+
+- Party Chat's Noise Suppression is now RNNoise, the AI denoiser used by Crispy, built into Orbit Client:
+  a small neural network that keeps your voice and takes out fans, typing, hum and traffic. On High it removes
+  about 27 dB of background noise between words (the old suppressor managed 10 dB); Low lets a little through.
+- It runs inside the game (about 1% of one CPU core, 10 ms of delay) and needs no download. Minecraft 1.15 to 26.3.
+
 ## v1.1.12-beta.5
 
 **Beta: Ask to join, and your server stays private.**

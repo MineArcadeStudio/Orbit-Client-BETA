@@ -191,7 +191,8 @@ public final class VoiceLink {
 				return;
 			}
 			String micName = openMic();
-			NoiseSuppressor suppressor = new NoiseSuppressor();
+			RnNoise suppressor = newSuppressor();
+			float[] clean = new float[FRAME];
 			int suppression = noiseSuppression;
 			byte[] raw = new byte[FRAME * 2];
 			short[] pcm = new short[FRAME];
@@ -202,14 +203,14 @@ public final class VoiceLink {
 			while (open) {
 				try {
 					if (!inputDevice.equals(micName)) {
-						// Another microphone chosen in the settings: switch to it, and learn its noise afresh.
+						// Another microphone chosen in the settings: switch to it, and start the denoiser afresh.
 						if (mic != null) mic.close();
 						micName = openMic();
-						suppressor = new NoiseSuppressor();
+						suppressor = newSuppressor();
 					}
 					if (noiseSuppression != suppression) {
 						suppression = noiseSuppression;
-						suppressor = new NoiseSuppressor();
+						suppressor = newSuppressor();
 					}
 					if (mic == null) {
 						Thread.sleep(200);
@@ -220,9 +221,13 @@ public final class VoiceLink {
 						double sum = 0;
 						float gain = micGain;
 						for (int i = 0; i < FRAME; i++) samples[i] = (short) ((raw[i * 2] & 0xff) | (raw[i * 2 + 1] << 8)) * gain;
-						// Before the level is measured, so the background noise doesn't trip voice activation either.
-						if (suppression == 1) suppressor.process(samples, 0.25f, 1f);
-						else if (suppression == 2) suppressor.process(samples, 0.08f, 1.6f);
+						// RNNoise (the denoiser Crispy uses), before the level is measured, so background noise doesn't trip
+						// voice activation either. Low lets a little of the background through; High takes all it can.
+						if (suppression != 0 && suppressor != null) {
+							float minGain = suppression == 1 ? 0.3f : 0f;
+							for (int at = 0; at < FRAME; at += RnNoise.FRAME_SIZE) suppressor.processFrame(clean, at, samples, at, minGain);
+							System.arraycopy(clean, 0, samples, 0, FRAME);
+						}
 						for (int i = 0; i < FRAME; i++) {
 							pcm[i] = (short) Math.max(Short.MIN_VALUE, Math.min(Short.MAX_VALUE, Math.round(samples[i])));
 							sum += (double) pcm[i] * pcm[i];
@@ -268,6 +273,15 @@ public final class VoiceLink {
 		}
 
 		/** Opens the chosen microphone (the default one if it's gone); returns the name it was opened for. */
+		/** A fresh RNNoise denoiser, or null if it can't run (its weights missing from a damaged jar): no suppression then. */
+		RnNoise newSuppressor() {
+			try {
+				return new RnNoise();
+			} catch (RuntimeException | LinkageError e) {
+				return null;
+			}
+		}
+
 		String openMic() {
 			String name = inputDevice;
 			try {

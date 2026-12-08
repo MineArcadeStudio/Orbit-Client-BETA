@@ -27,6 +27,33 @@ public class PartyChatScreenshotTest implements FabricClientGameTest {
 	@Override
 	public void runTest(ClientGameTestContext context) {
 		if (!Boolean.getBoolean("orbit.partyShots")) return;
+		// Noise suppression: RNNoise's weights load from the mod jar, and it turns fan-like noise (pink noise and mains
+		// hum) well down. About 22 dB here; flat white hiss is RNNoise's weakest case, so it isn't the test.
+		context.runOnClient(mc -> {
+			com.orbitclient.voice.RnNoise rn = new com.orbitclient.voice.RnNoise();
+			java.util.Random random = new java.util.Random(3);
+			float[] in = new float[480], out = new float[480];
+			double before = 0, after = 0, b0 = 0, b1 = 0, b2 = 0;
+			int t = 0;
+			for (int frame = 0; frame < 200; frame++) {
+				for (int i = 0; i < 480; i++, t++) {
+					double w = random.nextGaussian();
+					b0 = 0.99765 * b0 + w * 0.0990460;
+					b1 = 0.96300 * b1 + w * 0.2965164;
+					b2 = 0.57000 * b2 + w * 1.0526913;
+					in[i] = (float) ((b0 + b1 + b2 + w * 0.1848) * 300 + 400 * Math.sin(2 * Math.PI * 120 * t / 48000.0));
+				}
+				rn.processFrame(out, 0, in, 0, 0f);
+				if (frame < 100) continue;
+				for (int i = 0; i < 480; i++) {
+					before += in[i] * in[i];
+					after += out[i] * out[i];
+				}
+			}
+			double drop = 10 * Math.log10(before / after);
+			com.orbitclient.OrbitClient.LOGGER.info("RNNoise check: fan-like noise {} dB quieter", String.format("%.1f", drop));
+			if (!(drop > 15)) throw new AssertionError("RNNoise only took " + drop + " dB off fan-like noise");
+		});
 		context.getInput().resizeWindow(1600, 900);
 		context.waitTicks(30);
 		context.runOnClient(mc -> {
