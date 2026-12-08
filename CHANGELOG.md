@@ -5,6 +5,18 @@ onto the GitHub release page (and the Discord announcement), so write it for pla
 will notice, then what was fixed, with the Minecraft versions it affects. A release without a
 section here does not build.
 
+## v1.1.12-beta.4
+
+**Beta: pick your microphone and speakers for Party Chat, and noise suppression.**
+
+- Party Chat's settings have Microphone and Speakers: choose which headset, mic or speakers calls use
+  instead of Windows' default. Change them during a call and it switches straight away. The ringtone
+  rings on the speakers you choose.
+- Noise Suppression (Off, Low, High; High by default) takes steady background noise like fans, hum and
+  hiss out of your microphone before it's sent, so friends hear you and not your PC. It also keeps
+  background noise from setting off voice activation.
+- Windows only for now. Minecraft 1.15 to 26.3.
+
 ## v1.1.12-beta.3
 
 **Beta: account switching and freelook fixed on Minecraft 26.x.**

@@ -22,6 +22,7 @@ public class ModeSetting extends Setting<String> {
 	}
 
 	public void cycle(int direction) {
+		List<String> modes = getModes();
 		int index = modes.indexOf(value);
 		set(modes.get(Math.floorMod(index + direction, modes.size())));
 	}
@@ -33,6 +34,6 @@ public class ModeSetting extends Setting<String> {
 
 	@Override
 	public void load(JsonElement element) {
-		if (element.isJsonPrimitive() && modes.contains(element.getAsString())) set(element.getAsString());
+		if (element.isJsonPrimitive() && getModes().contains(element.getAsString())) set(element.getAsString());
 	}
 }

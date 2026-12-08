@@ -5,7 +5,6 @@ import java.nio.ByteBuffer;
 import java.nio.IntBuffer;
 import java.nio.ShortBuffer;
 import javax.sound.sampled.AudioFormat;
-import javax.sound.sampled.AudioSystem;
 import javax.sound.sampled.Clip;
 import javax.sound.sampled.FloatControl;
 import org.lwjgl.stb.STBVorbis;
@@ -24,6 +23,8 @@ public final class Ringtone {
 	private static Clip clip;
 	private static boolean wanted, loading, failed;
 	private static float volume = 0.7f;
+	/** The speakers it rings on (Party Chat's Speakers setting), and the ones the loaded clip is on. */
+	private static String device = AudioDevices.DEFAULT, clipDevice;
 
 	private Ringtone() {
 	}
@@ -32,6 +33,12 @@ public final class Ringtone {
 	public static synchronized void play(float level) {
 		volume = level;
 		wanted = true;
+		if (clip != null && !device.equals(clipDevice)) {
+			// Other speakers chosen: load it again on those.
+			clip.close();
+			clip = null;
+			failed = false;
+		}
 		if (failed) return;
 		if (clip != null) {
 			gain(clip, volume);
@@ -48,6 +55,11 @@ public final class Ringtone {
 		t.start();
 	}
 
+	/** Which speakers to ring on; takes effect the next time it rings. */
+	public static synchronized void device(String name) {
+		device = name;
+	}
+
 	public static synchronized void stop() {
 		wanted = false;
 		if (clip != null && clip.isRunning()) clip.stop();
@@ -55,6 +67,10 @@ public final class Ringtone {
 
 	private static void load() {
 		Clip made = null;
+		String on;
+		synchronized (Ringtone.class) {
+			on = device;
+		}
 		try (InputStream in = Ringtone.class.getResourceAsStream(FILE)) {
 			if (in == null) throw new IllegalStateException("no " + FILE);
 			byte[] ogg = in.readAllBytes();
@@ -78,7 +94,7 @@ public final class Ringtone {
 			} finally {
 				MemoryUtil.memFree(data);
 			}
-			made = AudioSystem.getClip();
+			made = AudioDevices.clip(on);
 			made.open(new AudioFormat(rate, 16, channels, true, false), pcmBytes, 0, pcmBytes.length);
 		} catch (Throwable e) {
 			if (made != null) made.close();
@@ -91,6 +107,7 @@ public final class Ringtone {
 				return;
 			}
 			clip = made;
+			clipDevice = on;
 			if (wanted) play(volume);
 		}
 	}

@@ -175,12 +175,30 @@ public class SettingsList {
 	private int controlWidth(Setting<?> s) {
 		if (s instanceof BooleanSetting) return 22;
 		if (s instanceof NumberSetting n) return sliderWidth() + 8 + valueWidth(n);
-		if (s instanceof ModeSetting) return 90;
+		if (s instanceof ModeSetting m) return modeWidth(m);
 		if (s instanceof ColorSetting) return 24;
 		if (s instanceof KeybindSetting) return 80;
 		if (s instanceof TextSetting) return Math.min(150, w / 2);
 		if (s instanceof ActionSetting a) return UiText.spacedWidth(a.get().toUpperCase(Locale.ROOT), true) * 4 / 5 + 16;
 		return 0;
+	}
+
+	/** Devices get a wider box: their names are long. */
+	private int modeWidth(ModeSetting m) {
+		// The name ("Microphone", "Speakers") is short: the device gets the rest of the row.
+		return m instanceof com.orbitclient.setting.DeviceSetting ? Math.max(90, Math.min(200, w - 24 - UiText.font().width(m.getName()))) : 90;
+	}
+
+	private static String shown(ModeSetting m, String value) {
+		return m instanceof com.orbitclient.setting.DeviceSetting d ? d.display(value) : value;
+	}
+
+	/** The mode's name, cut with "..." to fit between the arrows. */
+	private static String fitMode(String text, int width) {
+		var font = UiText.font();
+		if (font.width(text) <= width) return text;
+		while (text.length() > 1 && font.width(text + "...") > width) text = text.substring(0, text.length() - 1);
+		return text.trim() + "...";
 	}
 
 	private int sliderWidth() {
@@ -205,7 +223,7 @@ public class SettingsList {
 			// Right-aligned in a fixed column, so values line up from row to row.
 			UiText.text(g, v, sx - 8 - UiText.font().width(v), ry + 7, Render2D.lerpColor(Theme.O_TEXT_DIM, 0xFFFFFFFF, grow));
 		} else if (s instanceof ModeSetting m) {
-			int bw = 90, bx = rx - bw;
+			int bw = modeWidth(m), bx = rx - bw;
 			float hover = anim("mode" + id(m), Render2D.hovered(mx, my, bx, ry + 4, bw, 14), 16f);
 			Render2D.roundedRectBordered(g, bx, ry + 4, bw, 14, 4, Render2D.lerpColor(Theme.O_FIELD, Theme.O_ROW_HOVER, hover), Theme.O_FIELD_BORDER);
 			UiText.text(g, "<", bx + 5 - Math.round(hover), ry + 7, Theme.O_TEXT_DIM);
@@ -217,10 +235,10 @@ public class SettingsList {
 			float base = Render2D.alpha;
 			if (p < 1f && modePrevious.containsKey(m)) {
 				Render2D.alpha = base * (1 - p);
-				UiText.centered(g, modePrevious.get(m), bx + bw / 2 - Math.round(p * 14 * dir), ry + 7, Theme.O_TEXT);
+				UiText.centered(g, fitMode(shown(m, modePrevious.get(m)), bw - 28), bx + bw / 2 - Math.round(p * 14 * dir), ry + 7, Theme.O_TEXT);
 			}
 			Render2D.alpha = base * p;
-			UiText.centered(g, m.get(), bx + bw / 2 + Math.round((1 - p) * 14 * dir), ry + 7, Theme.O_TEXT);
+			UiText.centered(g, fitMode(shown(m, m.get()), bw - 28), bx + bw / 2 + Math.round((1 - p) * 14 * dir), ry + 7, Theme.O_TEXT);
 			Render2D.alpha = base;
 			g.disableScissor();
 		} else if (s instanceof ColorSetting c) {
@@ -329,7 +347,7 @@ public class SettingsList {
 					n.setPercent((mx - sliderX) / width);
 				}
 			} else if (s instanceof ModeSetting m) {
-				int bw = 90;
+				int bw = modeWidth(m);
 				if (Render2D.hovered(mx, my, rx - bw, ry + 4, bw, 14)) {
 					int dir = button == GLFW.GLFW_MOUSE_BUTTON_RIGHT || mx < rx - bw * 2 / 3 ? -1 : 1;
 					modePrevious.put(m, m.get());

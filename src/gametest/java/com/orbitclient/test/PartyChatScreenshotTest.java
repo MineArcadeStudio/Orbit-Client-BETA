@@ -74,6 +74,28 @@ public class PartyChatScreenshotTest implements FabricClientGameTest {
 			context.waitTicks(10);
 			context.takeScreenshot("party-07-hud-call-and-incoming");
 		}
+
+		// The mod's settings: Microphone, Speakers and Noise Suppression with the devices this PC has.
+		context.setScreen(() -> new com.orbitclient.gui.OrbitScreen(ModuleManager.get(PartyChatModule.class)));
+		context.waitTicks(15);
+		context.takeScreenshot("party-08-voice-settings");
+		// A device picked, to see how its name fits.
+		context.runOnClient(mc -> {
+			var party = ModuleManager.get(PartyChatModule.class);
+			var mics = com.orbitclient.voice.AudioDevices.inputs();
+			if (mics.size() > 2) party.microphone.set(mics.get(2));
+			var outs = com.orbitclient.voice.AudioDevices.outputs();
+			if (outs.size() > 1) party.speakers.set(outs.get(1));
+		});
+		context.waitTicks(15);
+		context.takeScreenshot("party-09-voice-devices-chosen");
+		context.runOnClient(mc -> {
+			var party = ModuleManager.get(PartyChatModule.class);
+			party.microphone.reset();
+			party.speakers.reset();
+		});
+		context.setScreen(() -> null);
+		System.out.println("[PARTY] microphones: " + com.orbitclient.voice.AudioDevices.inputs() + " speakers: " + com.orbitclient.voice.AudioDevices.outputs());
 	}
 
 	/** Shows the PARTY tab of the open Friends screen (it remembers the last tab, so set it through the field). */

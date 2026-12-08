@@ -4,12 +4,14 @@ import com.orbitclient.gui.Heads;
 import com.orbitclient.module.Category;
 import com.orbitclient.module.HudModule;
 import com.orbitclient.setting.BooleanSetting;
+import com.orbitclient.setting.DeviceSetting;
 import com.orbitclient.setting.KeybindSetting;
 import com.orbitclient.setting.ModeSetting;
 import com.orbitclient.setting.NumberSetting;
 import com.orbitclient.social.Friends;
 import com.orbitclient.social.PartyChat;
 import com.orbitclient.util.Render2D;
+import com.orbitclient.voice.AudioDevices;
 import com.orbitclient.voice.VoiceLink;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.world.item.Items;
@@ -34,6 +36,9 @@ public class PartyChatModule extends HudModule {
 	public final NumberSetting speakerVolume;
 	public final NumberSetting sensitivity;
 	public final NumberSetting ringtoneVolume;
+	public final DeviceSetting microphone;
+	public final DeviceSetting speakers;
+	public final ModeSetting noiseSuppression;
 	public final BooleanSetting showOverlay;
 
 	private boolean acceptWasDown, declineWasDown;
@@ -51,6 +56,9 @@ public class PartyChatModule extends HudModule {
 		talkKey = add(new KeybindSetting("Push to Talk Key", GLFW.GLFW_KEY_B));
 		acceptKey = add(new KeybindSetting("Answer Call Key", GLFW.GLFW_KEY_Y));
 		declineKey = add(new KeybindSetting("Decline Call Key", GLFW.GLFW_KEY_N));
+		microphone = add(new DeviceSetting("Microphone", AudioDevices.DEFAULT, AudioDevices::inputs));
+		speakers = add(new DeviceSetting("Speakers", AudioDevices.DEFAULT, AudioDevices::outputs));
+		noiseSuppression = add(new ModeSetting("Noise Suppression", "High", "Off", "Low", "High"));
 		sensitivity = add(new NumberSetting("Voice Activation Level", 42, 20, 60, 1));
 		micVolume = add(new NumberSetting("Microphone Volume", 100, 0, 200, 5));
 		speakerVolume = add(new NumberSetting("Party Volume", 100, 0, 200, 5));
@@ -68,6 +76,10 @@ public class PartyChatModule extends HudModule {
 		voice.activationDb = -sensitivity.get().floatValue();
 		voice.micGain = micVolume.get().floatValue() / 100f;
 		voice.outputGain = speakerVolume.get().floatValue() / 100f;
+		voice.inputDevice = microphone.get();
+		voice.outputDevice = speakers.get();
+		voice.noiseSuppression = noiseSuppression.is("Off") ? 0 : noiseSuppression.is("Low") ? 1 : 2;
+		com.orbitclient.voice.Ringtone.device(speakers.get());
 		PartyChat.ringVolume(ringtoneVolume.get().floatValue() / 100f);
 
 		boolean accept = inGame && acceptKey.isDown(), decline = inGame && declineKey.isDown();

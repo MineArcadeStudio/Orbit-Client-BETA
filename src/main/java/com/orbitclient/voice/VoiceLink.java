@@ -17,8 +17,6 @@ import javax.crypto.Cipher;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 import javax.sound.sampled.AudioFormat;
-import javax.sound.sampled.AudioSystem;
-import javax.sound.sampled.DataLine;
 import javax.sound.sampled.SourceDataLine;
 import javax.sound.sampled.TargetDataLine;
 
@@ -43,6 +41,10 @@ public final class VoiceLink {
 	public volatile float micGain = 1f, outputGain = 1f;
 	/** Voice activation threshold in dBFS (-60 quiet room ... -20 only loud speech). */
 	public volatile float activationDb = -42f;
+	/** Microphone and speakers by name (see AudioDevices); a change reopens the line while connected. */
+	public volatile String inputDevice = AudioDevices.DEFAULT, outputDevice = AudioDevices.DEFAULT;
+	/** Noise suppression: 0 off, 1 low, 2 high. */
+	public volatile int noiseSuppression = 2;
 
 	private volatile Session session;
 	private volatile String problem = "";
@@ -188,21 +190,27 @@ public final class VoiceLink {
 				problem = "Voice encoder failed: " + e.getMessage();
 				return;
 			}
-			try {
-				mic = (TargetDataLine) AudioSystem.getLine(new DataLine.Info(TargetDataLine.class, FORMAT));
-				mic.open(FORMAT, FRAME * 2 * 4);
-				mic.start();
-			} catch (Exception e) {
-				mic = null;
-				problem = "No microphone found (you can still listen)";
-			}
+			String micName = openMic();
+			NoiseSuppressor suppressor = new NoiseSuppressor();
+			int suppression = noiseSuppression;
 			byte[] raw = new byte[FRAME * 2];
 			short[] pcm = new short[FRAME];
+			float[] samples = new float[FRAME];
 			byte[] opus = new byte[1275];
 			int seq = 0;
 			long voiceUntil = 0;
 			while (open) {
 				try {
+					if (!inputDevice.equals(micName)) {
+						// Another microphone chosen in the settings: switch to it, and learn its noise afresh.
+						if (mic != null) mic.close();
+						micName = openMic();
+						suppressor = new NoiseSuppressor();
+					}
+					if (noiseSuppression != suppression) {
+						suppression = noiseSuppression;
+						suppressor = new NoiseSuppressor();
+					}
 					if (mic == null) {
 						Thread.sleep(200);
 					} else {
@@ -211,9 +219,12 @@ public final class VoiceLink {
 						if (!open) break;
 						double sum = 0;
 						float gain = micGain;
+						for (int i = 0; i < FRAME; i++) samples[i] = (short) ((raw[i * 2] & 0xff) | (raw[i * 2 + 1] << 8)) * gain;
+						// Before the level is measured, so the background noise doesn't trip voice activation either.
+						if (suppression == 1) suppressor.process(samples, 0.25f, 1f);
+						else if (suppression == 2) suppressor.process(samples, 0.08f, 1.6f);
 						for (int i = 0; i < FRAME; i++) {
-							int v = Math.round((short) ((raw[i * 2] & 0xff) | (raw[i * 2 + 1] << 8)) * gain);
-							pcm[i] = (short) Math.max(Short.MIN_VALUE, Math.min(Short.MAX_VALUE, v));
+							pcm[i] = (short) Math.max(Short.MIN_VALUE, Math.min(Short.MAX_VALUE, Math.round(samples[i])));
 							sum += (double) pcm[i] * pcm[i];
 						}
 						double rms = Math.sqrt(sum / FRAME) / 32768.0;
@@ -254,6 +265,36 @@ public final class VoiceLink {
 					problem = "Voice send failed: " + e.getMessage();
 				}
 			}
+		}
+
+		/** Opens the chosen microphone (the default one if it's gone); returns the name it was opened for. */
+		String openMic() {
+			String name = inputDevice;
+			try {
+				mic = AudioDevices.microphone(name);
+				mic.open(FORMAT, FRAME * 2 * 4);
+				mic.start();
+				if (problem.startsWith("No microphone")) problem = "";
+			} catch (Exception e) {
+				mic = null;
+				problem = "No microphone found (you can still listen)";
+			}
+			return name;
+		}
+
+		/** Opens the chosen speakers (the default ones if they're gone); returns the name they were opened for. */
+		String openSpeakers() {
+			String name = outputDevice;
+			try {
+				out = AudioDevices.speaker(name);
+				out.open(FORMAT, FRAME * 2 * 6);
+				out.start();
+				if (problem.startsWith("No speakers")) problem = "";
+			} catch (Exception e) {
+				out = null;
+				problem = "No speakers or headphones found";
+			}
+			return name;
 		}
 
 		// -------------------------------------------------------- receiving
@@ -335,18 +376,14 @@ public final class VoiceLink {
 		// -------------------------------------------------------- playback
 
 		void playback() {
-			try {
-				out = (SourceDataLine) AudioSystem.getLine(new DataLine.Info(SourceDataLine.class, FORMAT));
-				out.open(FORMAT, FRAME * 2 * 6);
-				out.start();
-			} catch (Exception e) {
-				out = null;
-				problem = "No speakers or headphones found";
-				return;
-			}
+			String speakerName = openSpeakers();
 			int[] mix = new int[FRAME];
 			byte[] bytes = new byte[FRAME * 2];
 			while (open) {
+				if (!outputDevice.equals(speakerName)) {
+					if (out != null) out.close();
+					speakerName = openSpeakers();
+				}
 				java.util.Arrays.fill(mix, 0);
 				long now = System.currentTimeMillis();
 				for (Map.Entry<Integer, Speaker> entry : speakers.entrySet()) {
@@ -367,7 +404,16 @@ public final class VoiceLink {
 					bytes[i * 2] = (byte) v;
 					bytes[i * 2 + 1] = (byte) (v >> 8);
 				}
-				out.write(bytes, 0, bytes.length); // blocks: paces this loop at real time
+				SourceDataLine line = out;
+				if (line != null) {
+					line.write(bytes, 0, bytes.length); // blocks: paces this loop at real time
+				} else {
+					try {
+						Thread.sleep(20);
+					} catch (InterruptedException e) {
+						return;
+					}
+				}
 			}
 		}
 	}
