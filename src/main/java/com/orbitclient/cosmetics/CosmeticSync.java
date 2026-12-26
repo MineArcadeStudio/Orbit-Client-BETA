@@ -76,7 +76,7 @@ public final class CosmeticSync {
 	/** Fixed start of what is signed with Mojang; the server and Orbit Launcher use the same. */
 	private static final String SIGN_IN_PREFIX = "orbit-sign-in-v2:";
 	/** The largest reply taken from the server; a bigger one is refused instead of filling the game's memory. */
-	private static final int MAX_REPLY = 1 << 20;
+	private static final int MAX_REPLY = 8 << 20;
 	/** For tests only: use this server instead. */
 	public static volatile String testServer;
 

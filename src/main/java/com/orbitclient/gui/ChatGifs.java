@@ -44,7 +44,7 @@ import java.util.regex.Pattern;
 public final class ChatGifs {
 	public static final Pattern TOKEN = Pattern.compile("\\[gif:([A-Za-z0-9]{1,40})\\]");
 	private static final Pattern MEDIA = Pattern.compile("https://media[0-9]?\\.giphy\\.com/[A-Za-z0-9/_.\\-?=&%]+");
-	private static final int MAX_FRAMES = 48, MAX_SIDE = 160, MAX_BYTES = 3 << 20, KEEP = 24;
+	private static final int MAX_FRAMES = 48, MAX_SIDE = 160, MAX_BYTES = 3 << 20, MAX_SOURCE = 1024, KEEP = 24;
 	private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(6)).followRedirects(HttpClient.Redirect.NEVER).build();
 	private static final ExecutorService WORKER = Executors.newSingleThreadExecutor(r -> {
 		Thread t = new Thread(r, "Orbit chat GIFs");
@@ -118,7 +118,7 @@ public final class ChatGifs {
 			}
 			if (url == null || !MEDIA.matcher(url).matches()) throw new IllegalStateException("not available");
 			HttpResponse<byte[]> r = HTTP.send(HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(10)).GET().build(),
-				HttpResponse.BodyHandlers.ofByteArray());
+				info -> HttpResponse.BodySubscribers.mapping(HttpResponse.BodySubscribers.ofInputStream(), ChatGifs::limited));
 			if (r.statusCode() != 200 || r.body().length > MAX_BYTES) throw new IllegalStateException("download failed");
 			decode(r.body(), frames, delays, size);
 		} catch (Throwable e) {
@@ -154,6 +154,15 @@ public final class ChatGifs {
 		});
 	}
 
+	/** Reads no more than one byte past the limit, so an endless download can't fill the memory. */
+	private static byte[] limited(java.io.InputStream body) {
+		try (java.io.InputStream in = body) {
+			return in.readNBytes(MAX_BYTES + 1);
+		} catch (java.io.IOException e) {
+			throw new java.io.UncheckedIOException(e);
+		}
+	}
+
 	/** The GIF's frames as ARGB pixels, put together the way GIF players do (offsets and disposal), scaled down to fit. */
 	private static void decode(byte[] bytes, List<int[]> out, List<Integer> delays, int[] size) throws Exception {
 		try (ImageInputStream in = ImageIO.createImageInputStream(new ByteArrayInputStream(bytes))) {
@@ -162,6 +171,9 @@ public final class ChatGifs {
 			ImageReader reader = readers.next();
 			reader.setInput(in, false);
 			int count = Math.min(MAX_FRAMES, reader.getNumImages(true));
+			for (int i = 0; i < count; i++) {
+				if (reader.getWidth(i) > MAX_SOURCE || reader.getHeight(i) > MAX_SOURCE) throw new IllegalStateException("too large");
+			}
 			BufferedImage first = reader.read(0);
 			int w = first.getWidth(), h = first.getHeight();
 			IIOMetadata stream = reader.getStreamMetadata();
@@ -172,6 +184,7 @@ public final class ChatGifs {
 					h = Math.max(h, attr(screen, "logicalScreenHeight", h));
 				}
 			}
+			if (w > MAX_SOURCE || h > MAX_SOURCE) throw new IllegalStateException("too large");
 			float scale = Math.min(1f, MAX_SIDE / (float) Math.max(w, h));
 			int ow = Math.max(1, Math.round(w * scale)), oh = Math.max(1, Math.round(h * scale));
 			BufferedImage canvas = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);

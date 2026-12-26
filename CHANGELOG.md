@@ -5,6 +5,21 @@ onto the GitHub release page (and the Discord announcement), so write it for pla
 will notice, then what was fixed, with the Minecraft versions it affects. A release without a
 section here does not build.
 
+## v1.1.14-beta.1
+
+**Beta: encrypted friend messages in game, and security fixes for friends and Party Chat, on 1.15 to 26.4.**
+
+- **End-to-end encrypted friend messages.** When you and a friend both have an Orbit that supports it, only the two of
+  you can read your messages, not even Orbit's server. The chat says Encrypted; click that for a safety code to compare.
+  This goes with Orbit Launcher v0.7.0-beta.1: chats encrypted there can now be read in game too.
+- **Server invites are safer.** A friend's invite only works if you asked to join them, and Friends now shows the
+  server's address next to JOIN.
+- With **Appear Online** off, the server you're on is no longer sent to Orbit at all.
+- A message or friend request can't go out from the wrong account if you switch accounts right after sending it.
+- Party Chat ignores repeated voice packets, and a damaged one can't stop you hearing the call.
+- Oversized GIFs are refused before they load, and a profile name from someone else's config can't point outside
+  Orbit's own folder.
+
 ## v1.1.13
 
 **Orbit Client for Minecraft 26.4.**

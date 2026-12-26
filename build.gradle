@@ -93,6 +93,8 @@ tasks.register('exportCosmetics', JavaExec) {
 	if (website != null) args '--website', website
 	if (sheets != null) args '--sheets', sheets
 	if (advent != null) args '--advent', advent
+	def models = providers.gradleProperty('models').getOrNull()
+	if (models != null) args '--models', models
 }
 }
 
@@ -753,6 +755,16 @@ if (project.hasProperty('shotsOnly')) {
 if (project.hasProperty('partyShots')) {
 	tasks.matching { it.name == 'runClientGameTest' }.configureEach {
 		it.jvmArgs '-Dorbit.partyShots=true'
+	}
+}
+
+// `gradlew runClientGameTest -PchatTest=<server>,<token>` runs only EncryptedChatTest: chats against a local test server.
+// orbit-cosmetics-patch/locks/test/test_game.py runs it.
+if (project.hasProperty('chatTest')) {
+	def chat = project.chatTest.toString().split(',')
+	tasks.matching { it.name == 'runClientGameTest' }.configureEach {
+		// Party Chat goes to a port nothing listens on: this never reaches a real server.
+		it.jvmArgs '-Dorbit.chatTest=true', "-Dorbit.testServer=${chat[0]}", "-Dorbit.testToken=${chat[1]}", '-Dorbit.partyServer=http://127.0.0.1:9'
 	}
 }
 

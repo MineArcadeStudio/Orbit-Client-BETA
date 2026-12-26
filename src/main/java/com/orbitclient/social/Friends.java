@@ -18,6 +18,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -74,7 +75,8 @@ public final class Friends {
 		}
 	}
 
-	public record Message(long id, UUID from, UUID to, String text, long time) {
+	/** {@code sealed}: it came end-to-end encrypted. */
+	public record Message(long id, UUID from, UUID to, String text, long time, boolean sealed) {
 	}
 
 	private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
@@ -92,6 +94,10 @@ public final class Friends {
 	private static volatile Set<UUID> friendIds = Set.of();
 	private static final Map<UUID, List<Message>> CHATS = new HashMap<>();
 	private static final Map<UUID, Integer> UNREAD = new HashMap<>();
+	/** Friends whose messages are end-to-end encrypted. */
+	private static Set<UUID> encrypted = Set.of();
+	/** This account's message keys; the worker's only. */
+	private static SealedMessages sealed;
 	private static long lastMessage;
 	private static boolean loaded;
 	private static String status = "Connecting...";
@@ -126,6 +132,11 @@ public final class Friends {
 
 	public static List<Message> chat(UUID friend) {
 		return CHATS.getOrDefault(friend, List.of());
+	}
+
+	/** Whether messages with this friend are end-to-end encrypted (their Orbit can read those). */
+	public static boolean encrypted(UUID friend) {
+		return encrypted.contains(friend);
 	}
 
 	public static int unread(UUID friend) {
@@ -175,6 +186,7 @@ public final class Friends {
 			friendIds = Set.of();
 			CHATS.clear();
 			UNREAD.clear();
+			encrypted = Set.of();
 			lastMessage = 0;
 			loaded = false;
 			status = "Connecting...";
@@ -188,12 +200,20 @@ public final class Friends {
 			return;
 		}
 		nextPoll = now + (screenOpen || openChat != null ? FAST_POLL_MS : POLL_MS);
-		StringBuilder path = new StringBuilder("/social/poll?since=").append(lastMessage).append("&server=").append(enc(presence(mc)));
+		StringBuilder path = new StringBuilder("/social/poll?since=").append(lastMessage).append("&e2e=1&server=").append(enc(presence(mc)));
 		if (!ClientSettings.INSTANCE.friendsOnline.isOn()) path.append("&presence=0");
 		polling = true;
 		WORKER.execute(() -> {
 			try {
-				JsonObject result = call(server, path.toString(), null);
+				JsonObject result = call(server, server, path.toString(), null, me);
+				SealedMessages keys = null;
+				try {
+					keys = sealed(me);
+				} catch (Exception e) {
+					// Friends and plain messages still work without the key.
+					SealedMessages.closePoll(result);
+				}
+				if (keys != null) keys.openPoll(keyServer(server, me), result);
 				mc.execute(() -> apply(me, result));
 			} catch (Exception e) {
 				String why = e instanceof ActionException ? e.getMessage() : "Can't reach Orbit's friends server";
@@ -209,7 +229,7 @@ public final class Friends {
 
 	/** What friends see you doing: a server address, singleplayer, or nothing (menus, or hidden). */
 	private static String presence(Minecraft mc) {
-		if (!ClientSettings.INSTANCE.shareServer.isOn()) return "";
+		if (!ClientSettings.INSTANCE.shareServer.isOn() || !ClientSettings.INSTANCE.friendsOnline.isOn()) return "";
 		if (mc.getSingleplayerServer() != null) return "singleplayer";
 		ServerData data = mc.getCurrentServer();
 		if (data == null || data.isRealm() || mc.level == null) return "";
@@ -251,6 +271,15 @@ public final class Friends {
 
 		Map<UUID, String> names = new HashMap<>();
 		for (Friend f : newFriends) names.put(f.uuid(), f.name());
+		Set<UUID> newEncrypted = new HashSet<>();
+		for (JsonElement e : array(r, "encrypted")) newEncrypted.add(parse(e.getAsString()));
+		encrypted = newEncrypted;
+		// Shown even with notifications off: it's how a player would notice a key that isn't their friend's.
+		for (JsonElement e : array(r, "newKeys")) {
+			UUID u = parse(e.getAsString());
+			if (me.equals(u)) toast("Your account is on a new PC", "Not you? Change your Microsoft password");
+			else if (names.containsKey(u)) toast(names.get(u) + " has a new PC", "Your safety code with them changed");
+		}
 		for (JsonElement e : array(r, "messages")) {
 			JsonObject o = e.getAsJsonObject();
 			long id = o.get("id").getAsLong();
@@ -259,7 +288,8 @@ public final class Friends {
 			lastMessage = id;
 			UUID other = from.equals(me) ? to : from;
 			List<Message> chat = CHATS.computeIfAbsent(other, k -> new ArrayList<>());
-			chat.add(new Message(id, from, to, str(o, "text"), o.get("time").getAsLong()));
+			chat.add(new Message(id, from, to, str(o, "text"), o.get("time").getAsLong(),
+				o.has("sealed") && o.get("sealed").getAsBoolean()));
 			if (chat.size() > CHAT_HISTORY) chat.removeFirst();
 			if (!from.equals(me) && loaded && !other.equals(openChat)) {
 				UNREAD.merge(other, 1, Integer::sum);
@@ -324,10 +354,68 @@ public final class Friends {
 	}
 
 	public static void message(UUID to, String text, Consumer<String> done) {
-		action("/messages/send?to=" + to, text, done);
+		run(done, (server, me) -> {
+			String body;
+			try {
+				body = sealed(me).forFriend(keyServer(server, me), to, text);
+			} catch (SealedMessages.NotSent e) {
+				throw new ActionException(e.getMessage());
+			} catch (java.security.GeneralSecurityException | java.nio.file.FileSystemException e) {
+				throw new ActionException("Not sent: can't use this PC's message key");
+			}
+			call(server, server, "/messages/send?to=" + to, body, me);
+		});
+	}
+
+	/** The code to compare with a friend, to be sure nobody else reads the chat; null when it isn't encrypted. */
+	public static void safetyCode(UUID friend, Consumer<String> done) {
+		UUID me = me();
+		WORKER.execute(() -> {
+			String code;
+			try {
+				code = sealed(me).safetyCode(friend);
+			} catch (Exception e) {
+				code = null;
+			}
+			String result = code;
+			Minecraft.getInstance().execute(() -> done.accept(result));
+		});
+	}
+
+	/** This account's keys, in the launcher's folder: the launcher and the game share them. */
+	private static SealedMessages sealed(UUID me) throws Exception {
+		if (sealed == null || !sealed.isFor(me)) sealed = new SealedMessages(launcherFolder().resolve("message-keys"), me);
+		return sealed;
+	}
+
+	private static Path launcherFolder() {
+		String home = System.getProperty("user.home"), os = System.getProperty("os.name").toLowerCase(java.util.Locale.ROOT);
+		String appData = System.getenv("APPDATA"), xdg = System.getenv("XDG_DATA_HOME");
+		if (os.contains("win") && appData != null && !appData.isBlank()) return Path.of(appData, ".orbitlauncher");
+		if (os.contains("mac")) return Path.of(home, "Library", "Application Support", ".orbitlauncher");
+		return (xdg != null && !xdg.isBlank() ? Path.of(xdg) : Path.of(home, ".local", "share")).resolve(".orbitlauncher");
+	}
+
+	private static SealedMessages.Server keyServer(String server, UUID me) {
+		return path -> {
+			try {
+				return call(server, server, path, null, me);
+			} catch (ActionException e) {
+				if (NEEDS_UPDATE.equals(e.getMessage())) return null;
+				throw e;
+			}
+		};
+	}
+
+	private interface Task {
+		void run(String server, UUID me) throws Exception;
 	}
 
 	private static void action(String path, String body, Consumer<String> done) {
+		run(done, (server, me) -> call(server, server, path, body, me));
+	}
+
+	private static void run(Consumer<String> done, Task task) {
 		Minecraft mc = Minecraft.getInstance();
 		String server = CosmeticSync.server();
 		if (server == null) {
@@ -338,7 +426,7 @@ public final class Friends {
 		WORKER.execute(() -> {
 			String error = null;
 			try {
-				call(server, path, body);
+				task.run(server, me);
 			} catch (ActionException e) {
 				error = e.getMessage();
 			} catch (Exception e) {
@@ -354,6 +442,8 @@ public final class Friends {
 	}
 
 	// ---------------------------------------------------------------- HTTP
+
+	private static final String NEEDS_UPDATE = "Orbit's friends server needs an update";
 
 	/** A refusal from the server, with its message (e.g. "No Minecraft player is called X"). */
 	static final class ActionException extends IOException {
@@ -371,8 +461,15 @@ public final class Friends {
 	 * own server takes the same sign-in and checks it with the cosmetics server.
 	 */
 	static JsonObject call(String server, String target, String path, String body) throws Exception {
+		return call(server, target, path, body, null);
+	}
+
+	/** {@code as}: the account this was asked for, when it matters (null: whoever is signed in). */
+	private static JsonObject call(String server, String target, String path, String body, UUID as) throws Exception {
 		for (int attempt = 0; attempt < 2; attempt++) {
-			String token = CosmeticSync.token(server);
+			CosmeticSync.Session session = CosmeticSync.session(server);
+			if (session != null && as != null && !as.equals(session.user())) throw new ActionException("You switched accounts, so this wasn't sent");
+			String token = session == null ? null : session.token();
 			if (token == null) throw new ActionException("Couldn't sign in to Orbit's friends server (offline account?)");
 			HttpResponse<String> r = HTTP.send(HttpRequest.newBuilder(URI.create(target + path)).timeout(Duration.ofSeconds(10))
 				.header("Authorization", "Bearer " + token).header("Content-Type", "text/plain; charset=utf-8")
@@ -387,7 +484,7 @@ public final class Friends {
 				json = JsonParser.parseString(r.body()).getAsJsonObject();
 			} catch (Exception e) {
 				// An old cosmetics server without these routes answers with a 404 page.
-				throw new ActionException(r.statusCode() == 404 ? "Orbit's friends server needs an update" : "Friends server error (" + r.statusCode() + ")");
+				throw new ActionException(r.statusCode() == 404 ? NEEDS_UPDATE : "Friends server error (" + r.statusCode() + ")");
 			}
 			if (r.statusCode() >= 400) throw new ActionException(json.has("error") ? json.get("error").getAsString() : "Friends server error (" + r.statusCode() + ")");
 			return json;

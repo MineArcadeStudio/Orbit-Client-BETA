@@ -93,7 +93,11 @@ public final class ConfigManager {
 	private static void loadGlobal() {
 		JsonObject root = read(GLOBAL);
 		if (root == null) return;
-		if (root.has("profile")) activeProfile = root.get("profile").getAsString();
+		if (root.has("profile")) {
+			// The name becomes a file name, and this file may have come with a modpack: only names we'd give are used.
+			String name = root.get("profile").getAsString();
+			activeProfile = !name.isEmpty() && sanitize(name).equals(name) ? name : DEFAULT_PROFILE;
+		}
 		if (root.has("client")) loadSettings(ClientSettings.INSTANCE, root.getAsJsonObject("client"));
 		if (root.has("waypointWorlds")) WaypointManager.loadWorlds(root.getAsJsonObject("waypointWorlds"));
 		if (root.has("cosmetics")) com.orbitclient.cosmetics.CosmeticManager.load(root.get("cosmetics"));

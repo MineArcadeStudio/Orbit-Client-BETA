@@ -59,6 +59,9 @@ public final class FriendsScreen extends net.minecraft.client.gui.screens.Screen
 	private String flash = "";
 	private int flashColor;
 	private long flashUntil;
+	/** The safety code on show over a chat, and whose; clicking the chat's status shows or hides it. */
+	private UUID codeFor;
+	private String code = "";
 	private String confirm;
 	private long confirmUntil;
 	private float listScroll, chatScroll;
@@ -86,7 +89,7 @@ public final class FriendsScreen extends net.minecraft.client.gui.screens.Screen
 		leftW = Math.min(230, Math.round(pw * 0.42f));
 		listTop = py + 80;
 		listBottom = py + ph - 22;
-		chatTop = py + 46;
+		chatTop = py + 57;  // under the line that says whether the chat is encrypted
 		chatBottom = py + ph - 46;
 
 		if (addBox != null) addText = addBox.getValue();
@@ -401,8 +404,18 @@ public final class FriendsScreen extends net.minecraft.client.gui.screens.Screen
 		Heads.draw(g, f.uuid(), f.name(), x, py + 12, 20, Render2D.a(0xFFFFFFFF));
 		int headerW = bx - 8 - (x + 26);
 		UiText.fit(g, shown, x + 26, py + 12, headerW, 0xFFFFFFFF);
+		boolean encrypted = Friends.encrypted(f.uuid());
+		if (encrypted) hits.add(new Hit(x, py + 42, w, 13, () -> {
+			boolean hide = f.uuid().equals(codeFor);
+			codeFor = null;
+			if (!hide) Friends.safetyCode(f.uuid(), c -> {
+				codeFor = c == null ? null : f.uuid();
+				code = c == null ? "" : c;
+			});
+		}));
 		UiText.fit(g, f.status(), x + 26, py + 23, headerW, f.online() ? (f.joinable() ? Theme.CAT_HUD : Theme.ON) : Theme.O_TEXT_FAINT);
 		Render2D.fill(g, x, py + 40, x + w, py + 41, 0x14FFFFFF);
+		UiText.centered(g, encrypted ? "Encrypted. Click for the safety code" : "Not encrypted", x + w / 2, py + 45, Theme.O_TEXT_FAINT);
 
 		// Messages, newest at the bottom, scrolled up with the wheel.
 		List<Friends.Message> messages = Friends.chat(f.uuid());
@@ -428,7 +441,7 @@ public final class FriendsScreen extends net.minecraft.client.gui.screens.Screen
 				ax -= lw + 4;
 				pill(g, mx, my, "LET IN", ax, by + 3, lw, Theme.ON, null, () -> JoinRequests.accept(f.uuid(), done("Sent " + shown + " your server")));
 			}
-			String says = invite != null ? shown + " said yes: join their server" : shown + " wants to join you";
+			String says = invite != null ? shown + " said yes: " + invite : shown + " wants to join you";
 			UiText.fit(g, says, x + 8, by + 6, ax - 8 - (x + 8), 0xFFFFFFFF);
 		}
 		int bubbleMax = Math.round(w * 0.72f);
@@ -436,8 +449,11 @@ public final class FriendsScreen extends net.minecraft.client.gui.screens.Screen
 		int y = chatBottom - 4 + Math.round(chatScroll);
 		if (messages.isEmpty()) {
 			UiText.centered(g, "Say hi to " + shown + "!", x + w / 2, (chatTop + chatBottom) / 2 - 4, Theme.O_TEXT_FAINT);
-			UiText.centered(g, "Messages last a day.", x + w / 2, (chatTop + chatBottom) / 2 + 8, Theme.O_TEXT_FAINT);
+			UiText.centered(g, encrypted ? "Only the two of you can read this chat." : "Messages last a day.", x + w / 2, (chatTop + chatBottom) / 2 + 8, Theme.O_TEXT_FAINT);
 		}
+		// Once a chat is encrypted, a message that didn't come that way says so.
+		int firstSealed = 0;
+		while (firstSealed < messages.size() && !messages.get(firstSealed).sealed()) firstSealed++;
 		int total = 0;
 		for (int i = messages.size() - 1; i >= 0; i--) {
 			Friends.Message m = messages.get(i);
@@ -461,7 +477,7 @@ public final class FriendsScreen extends net.minecraft.client.gui.screens.Screen
 			if (!text.isEmpty()) for (FormattedText line : font.getSplitter().splitLines(text, bubbleMax - 12, Style.EMPTY)) lines.add(line.getString());
 			int textW = gifW;
 			for (String line : lines) textW = Math.max(textW, font.width(line));
-			String time = TIME.format(new Date(m.time()));
+			String time = (i > firstSealed && !m.sealed() ? "Not encrypted, " : "") + TIME.format(new Date(m.time()));
 			int gifSpace = gifH > 0 ? gifH + (lines.isEmpty() ? 0 : 3) : 0;
 			int bw2 = Math.max(textW, font.width(time)) + 12, bh = lines.size() * 10 + gifSpace + 14;
 			y -= bh;
@@ -477,6 +493,11 @@ public final class FriendsScreen extends net.minecraft.client.gui.screens.Screen
 		}
 		g.disableScissor();
 		chatScroll = Math.max(0, Math.min(chatScroll, Math.max(0, total - (chatBottom - chatTop) + 8)));
+		if (encrypted && f.uuid().equals(codeFor)) {
+			Render2D.roundedRectBordered(g, x, chatTop + 2, w, 30, 6, 0xFF1B2233, Theme.CAT_HUD);
+			UiText.fit(g, code, x + 8, chatTop + 7, w - 16, 0xFFFFFFFF);
+			UiText.fit(g, "Safety code: " + shown + " should see the same", x + 8, chatTop + 19, w - 16, Theme.O_TEXT_DIM);
+		}
 
 		// Input
 		int iy = py + ph - 38, iw = w - 54;

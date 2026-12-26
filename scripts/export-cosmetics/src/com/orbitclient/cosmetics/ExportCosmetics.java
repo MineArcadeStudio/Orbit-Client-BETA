@@ -41,15 +41,24 @@ public final class ExportCosmetics {
 		"wisp", "cube_buddy", "moss_frog", "ember_drake");
 
 	public static void main(String[] args) throws IOException {
-		File website = null, sheets = null, advent = null, capes = new File("src/main/resources/assets/orbitclient/textures/cosmetics/capes");
+		File website = null, sheets = null, advent = null, models = null, capes = new File("src/main/resources/assets/orbitclient/textures/cosmetics/capes");
 		for (int i = 0; i + 1 < args.length; i += 2) {
 			switch (args[i]) {
 				case "--website" -> website = new File(args[i + 1]);
 				case "--sheets" -> sheets = new File(args[i + 1]);
 				case "--advent" -> advent = new File(args[i + 1]);
+				case "--models" -> models = new File(args[i + 1]);
 				case "--capes" -> capes = new File(args[i + 1]);
 				default -> throw new IllegalArgumentException("Unknown option " + args[i]);
 			}
+		}
+		if (models != null) {
+			try {
+				ExportModels.write(models, capes);
+			} catch (Exception e) {
+				throw new IOException(e);
+			}
+			return;
 		}
 		List<Cosmetic> all = Cosmetics.all();
 		List<BufferedImage> pictures = new ArrayList<>();

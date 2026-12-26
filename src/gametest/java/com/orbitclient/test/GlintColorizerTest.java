@@ -22,6 +22,7 @@ public class GlintColorizerTest implements FabricClientGameTest {
 
 	@Override
 	public void runTest(ClientGameTestContext context) {
+		if (Boolean.getBoolean("orbit.chatTest")) return;  // an EncryptedChatTest run (-PchatTest)
 		if (Boolean.getBoolean("orbit.partyShots")) return;  // a Party Chat screenshots run (-PpartyShots)
 		if (Boolean.getBoolean("orbit.perfTest")) return;  // a PerformanceTest run
 		if (Boolean.getBoolean("orbit.freelookTest")) return;  // a FreelookTest run (-PfreelookTest)

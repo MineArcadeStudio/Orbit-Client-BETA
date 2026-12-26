@@ -116,6 +116,11 @@ public final class VoiceLink {
 		final Map<Integer, Speaker> speakers = new ConcurrentHashMap<>();
 		volatile boolean open = true;
 		volatile long lastSent;
+		/** The relay's packet numbers heard lately (see fresh). */
+		private final long[] heard = new long[128];
+		private long heardHighest;
+		private int heardPrefix;
+		private boolean heardAny;
 		volatile float level;
 		TargetDataLine mic;
 		SourceDataLine out;
@@ -338,6 +343,7 @@ public final class VoiceLink {
 				} catch (Exception e) {
 					continue; // not for us, or damaged
 				}
+				if (!fresh(ByteBuffer.wrap(buffer, 5, 4).getInt(), ByteBuffer.wrap(buffer, 9, 8).getLong())) continue;
 				if (plain.length == 0) continue;
 				if (plain[0] == 2) {
 					// The relay checking that this address is ours before it sends voice here: send the token back.
@@ -372,10 +378,27 @@ public final class VoiceLink {
 						if (n > 0) enqueue(speaker, pcm, n);
 					}
 					speaker.lastHeard = System.currentTimeMillis();
-				} catch (Exception e) {
-					// A bad frame is skipped.
+				} catch (Exception | AssertionError e) {
+					// A bad frame is skipped (the Opus decoder reports some with an AssertionError).
 				}
 			}
+		}
+
+		/**
+		 * True once for each packet from the relay, so a recorded one can't be played to us again. The relay numbers
+		 * everything it sends us during a call, with the same prefix throughout. Only the receiving thread calls this.
+		 */
+		private boolean fresh(int prefix, long counter) {
+			if (!heardAny) {
+				heardAny = true;
+				heardPrefix = prefix;
+			}
+			if (prefix != heardPrefix || counter <= 0 || counter <= heardHighest - heard.length) return false;
+			int at = (int) (counter % heard.length);
+			if (heard[at] == counter) return false;
+			heard[at] = counter;
+			heardHighest = Math.max(heardHighest, counter);
+			return true;
 		}
 
 		void enqueue(Speaker speaker, short[] pcm, int samples) {

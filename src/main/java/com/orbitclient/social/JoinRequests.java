@@ -13,7 +13,8 @@ import java.util.regex.Pattern;
  * Ask to join: for a friend on a server that isn't shown (not a well-known public one, see PublicServers), you ask
  * through your chat with them, and if they say yes their game sends the address to you alone. Sent as chat
  * messages, like GIFs, so it works through the friends server as it is, and the same way in Orbit Launcher:
- * "[join-ask]", then "[join-invite:address]" or "[join-decline]". The address is never shown, only a Join button.
+ * "[join-ask]", then "[join-invite:address]" or "[join-decline]". An invite only counts as the answer to your own
+ * ask, and Friends shows the address next to the Join button.
  */
 public final class JoinRequests {
 	public static final String ASK = "[join-ask]", DECLINE = "[join-decline]";
@@ -87,11 +88,22 @@ public final class JoinRequests {
 		return last != null && last.from().equals(Friends.me()) && isAsk(last.text()) && recent(last);
 	}
 
-	/** The address this friend let you join with, if their answer was yes (in the last 15 minutes); else null. */
+	/**
+	 * The address this friend let you join with, if their answer was yes (in the last 15 minutes); else null. An
+	 * invite you never asked for is ignored, so nobody can send you to a server of their choice.
+	 */
 	public static String invite(UUID friend) {
 		Friends.Message last = lastJoinMessage(friend);
-		if (last == null || last.from().equals(Friends.me()) || !recent(last)) return null;
-		return inviteAddress(last.text());
+		UUID me = Friends.me();
+		if (last == null || last.from().equals(me) || !recent(last)) return null;
+		String address = inviteAddress(last.text());
+		if (address == null) return null;
+		List<Friends.Message> chat = Friends.chat(friend);
+		for (int i = chat.lastIndexOf(last) - 1; i >= 0; i--) {
+			Friends.Message m = chat.get(i);
+			if (m.from().equals(me) && isToken(m.text())) return isAsk(m.text()) && last.time() - m.time() < OPEN_MS ? address : null;
+		}
+		return null;
 	}
 
 	private static Friends.Message lastJoinMessage(UUID friend) {
